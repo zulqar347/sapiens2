@@ -39,3 +39,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# keep the example env file
+!.env.local.example
+
+# confirmed orders (local JSON store)
+/data/orders.json
+
+# delivery zip
+/sapiens-next.zip
