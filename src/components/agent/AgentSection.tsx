@@ -1,27 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { agentPersona, business } from "@/lib/business";
-import { useOrderAgent } from "./useOrderAgent";
+import { useOrderAgent, type AgentState, type Line } from "./useOrderAgent";
 import { Avatar } from "./Avatar";
 import { MicButton } from "./MicButton";
 import { OrderCard } from "./OrderCard";
 import { Magnetic } from "@/components/ui/Magnetic";
 
 /**
- * Talk to Maya: one bold line, a big voice orb with the mic at its foot, the conversation on one side and the order
- * filling in on the other. Everything flies in as the section slides up over the hero (driven by --a-in from StackFx).
+ * Talk to Maya: a speaking avatar in the middle, the latest sentences floating beside her while the conversation is
+ * live, and the order filling in on the other side. Everything flies in once the section has docked (--a, see CSS).
  */
 export function AgentSection() {
   const a = useOrderAgent();
   const [text, setText] = useState("");
-  const logRef = useRef<HTMLOListElement>(null);
   const name = agentPersona.name;
-
-  useEffect(() => {
-    const el = logRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [a.lines]);
 
   const busy = a.state === "thinking" || a.demoRunning;
   const micLabel = a.state === "listening" ? "Listening…" : a.state === "speaking" ? `${name} is talking` : a.canListen ? "Tap to talk" : "Type below";
@@ -33,7 +28,6 @@ export function AgentSection() {
 
       <div className="agent-inner">
         <header className="ag-head">
-          <p className="ag-kicker"><span aria-hidden="true" />Live demo · voice ordering</p>
           <h2 id="agent-title" className="ag-title" aria-label={`Talk to ${name}.`}>
             {words.map((w, i) => (
               <span key={w} className="ag-w" aria-hidden="true"><span style={{ "--i": i } as CSSProperties}>{w}</span></span>
@@ -44,15 +38,49 @@ export function AgentSection() {
 
         <div className="ag-stage">
           <div className="ag-col ag-chat">
-            <div className="talk-card">
-              <div className="talk-tools">
+            <Captions lines={a.lines} state={a.state} name={name} />
+          </div>
+
+          <div className="ag-col ag-center">
+            <div className="ag-orb" data-state={a.state}>
+              <Avatar state={a.state} name={name} />
+            </div>
+            <div className="ag-mic">
+              <MicButton state={a.state} onClick={a.toggleMic} disabled={a.demoRunning} />
+              <strong className="ag-mic-label" aria-live="polite">{micLabel}</strong>
+            </div>
+            <div className="ag-dock">
+              <form
+                className="talk-input"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!text.trim() || busy) return;
+                  void a.send(text);
+                  setText("");
+                }}
+              >
+                <label htmlFor="agent-text" className="sr-only">Type a message to {name}</label>
+                <input
+                  id="agent-text"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  placeholder="Try “Two margheritas for pickup at 7”"
+                  autoComplete="off"
+                  lang={a.lang}
+                  dir="auto"
+                />
+                <button type="submit" className="send" disabled={!text.trim() || busy} aria-label="Send">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </button>
+              </form>
+              {a.error && <p className="t-error" role="alert">{a.error}</p>}
+              <div className="ag-tools">
                 <Magnetic strength={0.2}>
                   <button type="button" className="pill-btn" onClick={a.playDemo} disabled={a.demoRunning}>
                     <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7-4.5z" fill="currentColor" /></svg>
                     {a.demoRunning ? "Playing…" : "Play demo"}
                   </button>
                 </Magnetic>
-                <span className="talk-tools-gap" />
                 <button
                   type="button"
                   className="icon-btn"
@@ -70,77 +98,21 @@ export function AgentSection() {
                 <button type="button" className="icon-btn" onClick={a.reset} aria-label="Start a new order" title="New order">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" /></svg>
                 </button>
-              </div>
-
-              <ol className="transcript" ref={logRef} aria-label="Conversation" aria-live="polite">
-                {a.lines.length === 0 && (
-                  <li className="t-empty">
-                    <span>Try</span>“Two margheritas for pickup at 7.”
-                  </li>
-                )}
-                {a.lines.map((l) => (
-                  <li key={l.id} className={`t-line t-${l.role} ${l.interim ? "is-interim" : ""}`}>
-                    <span className="t-who">{l.role === "user" ? "You" : name}</span>
-                    <p>{l.text || "…"}</p>
-                  </li>
-                ))}
-                {a.state === "thinking" && (
-                  <li className="t-line t-agent t-typing" aria-label={`${name} is thinking`}>
-                    <span className="t-who">{name}</span>
-                    <p><i /><i /><i /></p>
-                  </li>
-                )}
-              </ol>
-
-              {a.error && <p className="t-error" role="alert">{a.error}</p>}
-
-              <form
-                className="talk-input"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!text.trim() || busy) return;
-                  void a.send(text);
-                  setText("");
-                }}
-              >
-                <label htmlFor="agent-text" className="sr-only">Type a message to {name}</label>
-                <input
-                  id="agent-text"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder={`Or type to ${name}…`}
-                  autoComplete="off"
-                  lang={a.lang}
-                  dir="auto"
-                />
-                <button type="submit" className="send" disabled={!text.trim() || busy} aria-label="Send">
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                </button>
-              </form>
-            </div>
-          </div>
-
-          <div className="ag-col ag-center">
-            <div className="ag-orb">
-              <Avatar state={a.state} name={name} />
-            </div>
-            <div className="ag-mic">
-              <MicButton state={a.state} onClick={a.toggleMic} disabled={a.demoRunning} />
-              <strong className="ag-mic-label" aria-live="polite">{micLabel}</strong>
-              <div className="ag-langs" role="group" aria-label="Language">
-                {a.mode === "demo" && <span className="ag-mode">Demo</span>}
-                {business.languages.map((l) => (
-                  <button
-                    key={l.tag}
-                    type="button"
-                    className={`chip-btn ${a.lang === l.tag ? "is-on" : ""}`}
-                    aria-pressed={a.lang === l.tag}
-                    onClick={() => a.setLang(l.tag)}
-                    lang={l.tag}
-                  >
-                    {l.label}
-                  </button>
-                ))}
+                <div className="ag-langs" role="group" aria-label="Language">
+                  {a.mode === "demo" && <span className="ag-mode">Demo</span>}
+                  {business.languages.map((l) => (
+                    <button
+                      key={l.tag}
+                      type="button"
+                      className={`chip-btn ${a.lang === l.tag ? "is-on" : ""}`}
+                      aria-pressed={a.lang === l.tag}
+                      onClick={() => a.setLang(l.tag)}
+                      lang={l.tag}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -151,5 +123,52 @@ export function AgentSection() {
         </div>
       </div>
     </section>
+  );
+}
+
+const HIDE_AFTER_MS = 6000;
+
+/** Last `n` sentences of a reply, so a long answer still reads as a caption. */
+function tail(text: string, n = 2) {
+  return text.split(/(?<=[.!?])\s+/).slice(-n).join(" "); // split only where punctuation meets a space, so "$12.50" stays whole
+}
+
+/** The latest two lines float up while the conversation is live and drift away a few seconds after it goes quiet. */
+function Captions({ lines, state, name }: { lines: Line[]; state: AgentState; name: string }) {
+  const reduce = useReducedMotion();
+  const recent = lines.filter((l) => l.role !== "system").slice(-2);
+  const last = recent[recent.length - 1];
+  const [hiddenAt, setHiddenAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (state !== "idle" || !last) return;
+    const t = setTimeout(() => setHiddenAt(last.id), HIDE_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [state, last]);
+  const visible = state !== "idle" || (!!last && last.id !== hiddenAt);
+  const anim = reduce
+    ? {}
+    : {
+        initial: { opacity: 0, y: 28, scale: 0.94, filter: "blur(8px)" },
+        animate: { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" },
+        exit: { opacity: 0, y: -24, filter: "blur(6px)" },
+        transition: { duration: 0.55, ease: [0.2, 0.8, 0.2, 1] as const },
+      };
+
+  return (
+    <div className="ag-captions" aria-live="polite" aria-label="Conversation">
+      <AnimatePresence mode="popLayout">
+        {visible && recent.map((l) => (
+          <motion.p key={l.id} layout={!reduce} className={`cap cap-${l.role} ${l.interim ? "is-interim" : ""}`} {...anim}>
+            <span className="cap-who">{l.role === "user" ? "You" : name}</span>
+            {tail(l.text) || "…"}
+          </motion.p>
+        ))}
+        {state === "thinking" && (
+          <motion.p key="typing" className="cap cap-agent cap-typing" aria-label={`${name} is thinking`} {...anim}>
+            <i /><i /><i />
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

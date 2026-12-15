@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { BUILDS, KINDS, firstOfKind } from "@/lib/builds";
+import { BUILDS, KINDS, buildsOfKind, firstOfKind } from "@/lib/builds";
 import { webglOK } from "@/components/story/scene";
 import { lockScroll, scrollByY, scrollToY } from "@/lib/scroll";
 import { createSpiral, type SpiralApi } from "./spiral";
@@ -71,13 +71,34 @@ export function BuildSpiral() {
     const cardY = (i: number) => track.getBoundingClientRect().top + scrollY + (clamp(i, 0, N - 1) / (N - 1)) * maxScroll();
     const toCard = (i: number, smooth = true) => scrollToY(cardY(i), smooth && !reduceMQ.matches);
 
-    /* ───── the card in front is announced to screen readers ───── */
-    let active = -1;
+    /* ───── the card in front: announced to screen readers, shown in the caption and the kind rail ───── */
+    const nowNum = $(".bs-now-num"), nowI = $(".bs-now-i"), nowKind = $(".bs-now-kind"), nowTitle = $(".bs-now-title");
+    const kindBtns = $$(".bs-kind"), ticks = $$(".bs-kind-ticks i");
+    const replay = (el: HTMLElement) => { el.classList.remove("is-in"); void el.offsetWidth; el.classList.add("is-in"); };
+    let active = -1, activeKind = -1;
     function setActive(i: number) {
       if (i === active) return;
       active = i;
       const b = BUILDS[i];
       live.textContent = `${pad(i)} of ${N}: ${b.name}. ${b.title}. Press Enter for details.`;
+      nowI.textContent = pad(i);
+      replay(nowNum);
+      nowTitle.textContent = b.title;
+      replay(nowTitle);
+      ticks.forEach((t) => t.classList.toggle("is-on", Number(t.dataset.card) === i));
+      if (b.kind === activeKind) return;
+      activeKind = b.kind;
+      nowKind.style.setProperty("--c", KINDS[b.kind].colour);
+      nowKind.replaceChildren(...KINDS[b.kind].name.split(" ").map((w, j) => {
+        const outer = document.createElement("span"), inner = document.createElement("span");
+        outer.className = "w";
+        inner.textContent = w;
+        inner.style.setProperty("--j", String(j));
+        outer.append(inner, " ");
+        return outer;
+      }));
+      replay(nowKind);
+      kindBtns.forEach((k, j) => k.classList.toggle("is-on", j === b.kind));
     }
     setActive(0);
 
@@ -142,6 +163,7 @@ export function BuildSpiral() {
       offs.push(() => el.removeEventListener(ev, fn, opt));
     };
     on($(".bs-case-close"), "click", closeCase);
+    kindBtns.forEach((k, j) => on(k, "click", () => toCard(firstOfKind(j))));
     on($(".bs-case-prev"), "click", () => openIdx >= 0 && openCase((openIdx - 1 + N) % N));
     on($(".bs-case-next"), "click", () => openIdx >= 0 && openCase((openIdx + 1) % N));
     on($(".bs-case-cta"), "click", () => closeCase());
@@ -342,6 +364,24 @@ export function BuildSpiral() {
               </div>
             ))}
           </div>
+
+          {/* the card in front, in words: number, kind and title (behind the canvas, like the lettering) */}
+          <div className="bs-now" aria-hidden="true">
+            <p className="bs-now-num"><span className="bs-now-m"><span className="bs-now-i">01</span></span><span className="bs-now-n">/{N}</span></p>
+            <p className="bs-now-kind" />
+            <p className="bs-now-title" />
+          </div>
+          {/* the four kinds, one tick per card; click to jump to a kind */}
+          <nav className="bs-kinds" aria-label="Jump to a kind of build">
+            {KINDS.map((k, j) => (
+              <button key={k.name} type="button" className="bs-kind" style={{ "--c": k.colour } as CSSProperties}>
+                <span className="bs-kind-name">{k.name}</span>
+                <span className="bs-kind-ticks" aria-hidden="true">
+                  {buildsOfKind(j).map(({ i }) => <i key={i} data-card={i} />)}
+                </span>
+              </button>
+            ))}
+          </nav>
 
           {/* the open card's photo, large and soft, behind the canvas */}
           <div className="bs-case-bg" aria-hidden="true">

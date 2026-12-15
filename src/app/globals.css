@@ -164,25 +164,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .avatar[data-state="thinking"] .avatar-dot{background:#9bb3dc;animation:blink .6s infinite}
 .avatar[data-state="speaking"] .avatar-dot{background:var(--ok)}
 @keyframes blink{50%{opacity:.35}}
-/* stand-in "voice orb" until the Higgsfield avatar exists */
-.orb{position:absolute;inset:0;display:grid;place-items:center}
-.orb-core{position:relative;width:46%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 35% 28%,#fff 0%,rgba(255,255,255,.85) 18%,rgba(190,184,255,.55) 48%,rgba(19,48,110,.75) 78%,#0a1f44 100%);
-  box-shadow:0 40px 70px -30px rgba(19,48,110,.65),inset 0 -12px 30px rgba(10,31,68,.35),inset 0 10px 24px rgba(255,255,255,.9);
-  transition:transform .6s var(--ease-out)}
-.orb-ring{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;border:1px solid rgba(19,48,110,.25)}
-.orb-ring.r2{width:78%;border-color:rgba(19,48,110,.12)}
-.orb-initial{position:absolute;top:18px;right:20px;font-weight:820;font-size:15px;color:var(--muted)}
-.orb-bars{display:flex;gap:6px;align-items:center;height:30%}
-.orb-bars span{width:7px;height:18%;border-radius:4px;background:rgba(255,255,255,.95);transition:height .2s}
-.avatar[data-state="speaking"] .orb-bars span{animation:bar .5s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -110ms)}
-.avatar[data-state="listening"] .orb-core{transform:scale(1.06)}
-.avatar[data-state="listening"] .orb-ring{animation:ring 1.6s ease-out infinite}
-.avatar[data-state="listening"] .orb-ring.r2{animation-delay:.5s}
-.avatar[data-state="thinking"] .orb-ring{border-style:dashed;animation:spin 3s linear infinite}
-@keyframes bar{from{height:16%}to{height:92%}}
 @keyframes ring{from{transform:scale(.9);opacity:1}to{transform:scale(1.25);opacity:0}}
-@keyframes spin{to{transform:rotate(360deg)}}
 .mic-wrap{position:relative;flex:none;width:clamp(84px,6.4vw,124px);aspect-ratio:1}
 .mic{position:relative;z-index:1;width:100%;height:100%;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;color:#fff;
   background:radial-gradient(circle at 35% 30%,#30323f 0%,#0a1f44 70%);
@@ -196,27 +178,12 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .chip-btn:hover{border-color:rgba(10,31,68,.25)}
 .chip-btn.is-on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .chip-btn:active,.pill-btn:active{transform:scale(.96)}
-.talk-card{display:flex;flex-direction:column;border-radius:clamp(20px,1.6vw,30px);background:var(--glass);
-  box-shadow:inset 0 0 0 1px rgba(10,31,68,.08),0 46px 60px -44px rgba(10,31,68,.42);padding:clamp(14px,1.2vw,22px);height:calc(min(48vh,760px) + clamp(44px,3.4vw,70px));min-height:400px}
-.talk-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
 .pill-btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:9px 16px;font-size:13.5px;font-weight:640;cursor:pointer;
   background:var(--ink);color:#fff;transition:transform .15s,background-color .2s,box-shadow .2s;box-shadow:0 8px 18px -10px rgba(19,48,110,.9)}
 .pill-btn svg{width:12px;height:12px}
 .pill-btn.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--hair)}
 .pill-btn.ghost:hover{box-shadow:inset 0 0 0 1px rgba(10,31,68,.28)}
 .pill-btn:disabled{opacity:.5;cursor:not-allowed}
-.transcript{list-style:none;margin:0;padding:4px 2px;flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;scrollbar-width:thin}
-.t-empty{margin:auto 0;color:var(--muted);font-size:15px;line-height:1.5;text-align:center;padding:0 10%}
-.t-line{max-width:88%;display:flex;flex-direction:column;gap:4px}
-.t-line p{margin:0;padding:10px 14px;border-radius:18px;font-size:clamp(14.5px,.92vw,17px);line-height:1.45;overflow-wrap:anywhere}
-.t-who{font-size:11.5px;font-weight:640;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:0 6px}
-.t-user{align-self:flex-end;align-items:flex-end}
-.t-user p{background:var(--ink);color:#fff;border-bottom-right-radius:6px}
-.t-agent p{background:#fff;box-shadow:inset 0 0 0 1px var(--hair);border-bottom-left-radius:6px}
-.t-line.is-interim p{opacity:.65}
-.t-typing p{display:flex;gap:5px;padding:14px 16px}
-.t-typing i{width:7px;height:7px;border-radius:50%;background:var(--amber);animation:blink .9s infinite}
-.t-typing i:nth-child(2){animation-delay:.15s}.t-typing i:nth-child(3){animation-delay:.3s}
 .t-error{margin:8px 0 0;color:#c2362a;font-size:14px}
 .talk-input{display:flex;gap:8px;margin-top:12px;padding:6px;border-radius:999px;background:#fff;box-shadow:inset 0 0 0 1px var(--hair)}
 .talk-input:focus-within{box-shadow:inset 0 0 0 1.5px var(--amber)}
@@ -301,8 +268,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   .site-footer{flex-direction:column;align-items:flex-start}
   .agent{padding-top:calc(var(--header-h) + 12px)}
   .avatar{aspect-ratio:4/3.6;max-height:none}
-  .talk-card{height:auto;min-height:0}
-  .transcript{max-height:46vh;min-height:180px}
 }
 /* ───────── Large screens: scale the agent UI with the rest of the page ───────── */
 @media (prefers-reduced-motion:reduce){
@@ -476,14 +441,15 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 }
 /* ───────── Talk to Maya: bold, centred on the voice orb, flies in as the section slides up ─────────
    --a-in (StackFx): 0 while the section is still below the fold, 1 once it has docked; each part takes its own slice. */
-.agent{--a:var(--a-in,1);min-height:100vh;min-height:100svh;padding:calc(var(--header-h) + clamp(10px,2.4vh,40px)) var(--edge) clamp(40px,7vh,100px)}
-.agent-bg{top:auto;bottom:-.12em;font-size:clamp(180px,34vw,900px);-webkit-text-stroke:1.5px rgba(10,31,68,.06);
-  translate:0 calc((1 - var(--a)) * 20vh)}
+/* --a plays 0→1 on a timer once the card has docked (.card-in dropped), and rewinds when it leaves again */
+@property --a{syntax:"<number>";inherits:true;initial-value:1}
+.agent{--a:1;transition:--a 1.6s var(--ease-out);min-height:100vh;min-height:100svh;padding:calc(var(--header-h) + clamp(10px,2.4vh,40px)) var(--edge) clamp(40px,7vh,100px)}
+.agent.card-in{--a:0;transition-duration:.3s}
+/* giant name: rises with the entrance, then drifts sideways as the section scrolls away (like the "What we build" lettering) */
+.agent-bg{top:auto;bottom:-.12em;font-size:clamp(180px,34vw,900px);color:rgba(10,31,68,.04);-webkit-text-stroke:1.5px rgba(10,31,68,.1);
+  translate:calc(var(--a-p,0) * -28vw) calc((1 - var(--a)) * 20vh)}
+.of{animation:bs-fade .5s var(--ease-out) both}
 .ag-head{display:grid;justify-items:center;text-align:center;margin-bottom:clamp(14px,2.6vh,40px)}
-.ag-kicker{display:inline-flex;align-items:center;gap:8px;margin:0 0 clamp(10px,1.6vh,22px);padding:7px 14px 7px 10px;border-radius:999px;
-  background:#fff;box-shadow:inset 0 0 0 1px var(--hair);font-size:clamp(12px,.8vw,15px);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);
-  opacity:clamp(0, (var(--a) - .2) * 3, 1);translate:0 calc((1 - clamp(0, (var(--a) - .2) * 3, 1)) * 16px)}
-.ag-kicker span{width:8px;height:8px;border-radius:50%;background:var(--neon);box-shadow:0 0 0 3px rgba(228,255,58,.35);animation:blink 1.6s infinite}
 .ag-title{margin:0;display:flex;flex-wrap:wrap;justify-content:center;gap:0 .22em;font-weight:900;font-stretch:118%;letter-spacing:-.05em;line-height:.86;
   font-size:clamp(54px,min(8.6vw,13vh),230px);color:var(--ink)}
 .ag-w{display:block;overflow:hidden;padding:0 .02em .06em}
@@ -500,7 +466,6 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .ag-orb .avatar{aspect-ratio:1;max-height:none;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fff 0%,#eef4fc 52%,#dbe8f7 100%);
   box-shadow:0 60px 80px -50px rgba(10,31,68,.55),inset 0 0 0 1px rgba(10,31,68,.06)}
 .ag-orb .avatar-state{left:50%;top:auto;bottom:12%;translate:-50% 0}
-.ag-orb .orb-initial{display:none}
 .ag-mic{--q:clamp(0, (var(--a) - .6) * 3, 1);display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:calc(clamp(44px,3.6vw,70px) * -1);
   position:relative;z-index:2;opacity:var(--q);scale:calc(.6 + var(--q) * .4)}
 .ag-mic .mic-wrap{width:clamp(92px,7vw,140px)}
@@ -511,16 +476,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .ag-langs{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
 .ag-mode{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:4px 8px;border-radius:999px;background:rgba(10,31,68,.06)}
 /* the side cards: lighter chrome, bigger type */
-.agent .talk-card{height:clamp(380px,52vh,620px);min-height:0;background:rgba(255,255,255,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-.talk-tools{align-items:center}
-.talk-tools-gap{flex:1}
 .icon-btn{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;background:#fff;color:var(--ink);
   box-shadow:inset 0 0 0 1px var(--hair);transition:box-shadow .2s,transform .15s}
 .icon-btn:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
 .icon-btn:active{transform:scale(.92)}
 .icon-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.t-empty{display:flex;flex-direction:column;gap:8px;font-size:clamp(18px,1.3vw,24px);font-weight:700;color:var(--ink);letter-spacing:-.01em}
-.t-empty span{font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .agent .order-card{background:rgba(255,255,255,.9)}
 .oc-head h3{font-weight:860;font-size:clamp(22px,1.6vw,32px)}
 @media (max-width:1100px){
@@ -531,11 +491,11 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 @media (max-width:760px){
   .ag-stage{grid-template-columns:1fr;gap:18px}
   .ag-chat,.ag-order{translate:0 calc((1 - var(--p)) * 8vh);rotate:none}
-  .agent .talk-card{height:min(60vh,460px)}
 }
 @media (prefers-reduced-motion:reduce){
-  .agent{--a:1}
+  .agent,.agent.card-in{--a:1;transition:none}
   .ag-orb{filter:none}
+  .of{animation:none}
 }
 
 /* ───────── The deck: four service cards with photos (the tray's glass slabs land behind them) ─────────
@@ -646,3 +606,106 @@ html:not(.gl-ready) .deck-card{--land:1}
 /* CTA arrows and focus: the neon touches */
 @media (min-width:1800px){.ag-chat > *,.ag-order > *,.ag-langs{zoom:1.22}}
 @media (min-width:2400px){.ag-chat > *,.ag-order > *,.ag-langs{zoom:1.45}}
+
+/* covering sections fly in as a small tilted card, then grow, straighten and dock (.card-in toggled by StackFx) */
+.agent{--k:var(--a-in,1)}
+.build{--k:var(--s-build,1)}
+.card-in{--e:calc(1 - (1 - var(--k)) * (1 - var(--k)) * (1 - var(--k)));transform-origin:50% 0;
+  scale:calc(.5 + var(--e) * .5);rotate:calc((1 - var(--e)) * -8deg);translate:calc((1 - var(--e)) * 6vw) calc((1 - var(--e)) * 18vh);
+  will-change:scale,rotate,translate}
+/* only transforms change per frame (no repaint); glass blur would be re-sampled every frame while tilted, so it waits until docked */
+.card-in *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media (prefers-reduced-motion:reduce){.card-in{scale:none;rotate:none;translate:none}}
+
+/* "What we build": caption and kind rail that follow the card in front (BuildSpiral setActive) */
+.bs-now{position:absolute;left:var(--gut);bottom:clamp(24px,5vh,64px);z-index:0;pointer-events:none;max-width:min(42vw,700px);color:var(--ink);opacity:var(--we)}
+.bs-now p{margin:0}
+.bs-now-num{display:flex;align-items:flex-end;gap:.15em;font-weight:860;font-stretch:118%;letter-spacing:-.05em;line-height:.82;font-size:clamp(64px,8vw,170px)}
+.bs-now-m{display:inline-block;overflow:hidden;padding-bottom:.04em}
+.bs-now-i{display:inline-block;color:transparent;-webkit-text-stroke:1.5px var(--ink)}
+.bs-now-n{font-size:.28em;letter-spacing:0;color:var(--ink-2);padding-bottom:.25em}
+.bs-now-kind{margin-top:clamp(10px,1.6vh,22px)!important;font-weight:860;font-stretch:118%;text-transform:uppercase;letter-spacing:-.04em;line-height:.9;font-size:clamp(30px,4.2vw,92px)}
+.bs-now-kind .w{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.06em}
+.bs-now-kind .w > span{display:inline-block}
+.bs-now-kind::after{content:"";display:block;width:clamp(48px,5vw,96px);height:6px;margin-top:clamp(10px,1.4vh,18px);border-radius:3px;background:var(--c,var(--ink));box-shadow:inset 0 0 0 1px rgba(10,31,68,.25);transition:background .5s}
+.bs-now-title{margin-top:10px!important;font-size:clamp(14px,1.05vw,20px);font-weight:600;color:var(--ink-2)}
+.bs-now-num.is-in .bs-now-i,.bs-now-kind.is-in .w > span{animation:bs-rise .7s var(--ease-out) both;animation-delay:calc(var(--j,0) * 80ms)}
+.bs-now-title.is-in{animation:bs-fade .5s .12s var(--ease-out) both}
+@keyframes bs-rise{from{translate:0 105%;rotate:5deg}}
+@keyframes bs-fade{from{opacity:0;translate:0 10px}}
+.bs-kinds{position:absolute;right:var(--gut);top:50%;translate:0 -50%;z-index:3;display:grid;justify-items:end;gap:clamp(8px,1.4vh,16px);opacity:var(--we)}
+.bs-kind{display:flex;align-items:center;gap:12px;padding:6px 0;border:0;background:none;cursor:pointer;font:inherit;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);opacity:.4;transition:opacity .3s}
+.bs-kind.is-on,.bs-kind:hover,.bs-kind:focus-visible{opacity:1}
+.bs-kind-ticks{display:flex;align-items:center;gap:4px;height:34px}
+.bs-kind-ticks i{width:6px;height:14px;border-radius:3px;background:var(--c);box-shadow:inset 0 0 0 1px rgba(10,31,68,.25);transition:height .45s var(--spring)}
+.bs-kind-ticks i.is-on{height:34px}
+.bs-now,.bs-kinds{transition:opacity .4s}
+.is-case-open .bs-now,.is-case-open .bs-kinds{opacity:0;pointer-events:none}
+.no-spiral .bs-now,.no-spiral .bs-kinds{display:none}
+@media (max-width:760px){.bs-kinds{display:none}.bs-now{max-width:none;right:var(--gut)}}
+@media (prefers-reduced-motion:reduce){.bs-now *{animation:none!important}}
+
+/* ───────── Talk to Maya v2: illustrated speaking avatar, floating captions, compact dock ───────── */
+.face{position:absolute;inset:0;width:100%;height:100%}
+.face *{transform-box:fill-box;transform-origin:center}
+.av-body{fill:var(--ink)}
+.av-collar{fill:none;stroke:var(--neon);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.av-skin{fill:#f2c6a8}
+.av-skin-2{fill:#e4ad8c}
+.av-hair{fill:#1c1830}
+.av-brows path{fill:none;stroke:#1c1830;stroke-width:4.5;stroke-linecap:round}
+.av-look ellipse{fill:#1c1830}
+.av-glint{fill:#fff}
+.av-cheek{fill:#f0907f;opacity:.4}
+.av-nose{fill:none;stroke:#d4977a;stroke-width:3;stroke-linecap:round}
+.av-smile{fill:none;stroke:#7a2e3a;stroke-width:4;stroke-linecap:round;transition:opacity .2s}
+.av-talk{opacity:0;transition:opacity .15s}
+.av-talk ellipse{fill:#5a1f2b}
+.av-talk .av-tongue{fill:#e2727c}
+.av-headset{fill:none;stroke:var(--ink);stroke-width:3.5;stroke-linecap:round}
+.av-headset-mic{fill:var(--ink)}
+.av-earring{fill:var(--neon)}
+/* tilt (state) and head (loops) are separate groups so the transition and the animation do not fight over transform */
+.av-tilt{transform-box:view-box;transform-origin:150px 230px;transition:transform .6s var(--ease-out)}
+.av-head{transform-box:view-box;transform-origin:150px 200px;animation:av-breathe 5s ease-in-out infinite}
+.av-eyes{animation:av-blink 4.6s infinite}
+.av-look,.av-brows{transition:transform .4s var(--ease-out)}
+.avatar[data-state="speaking"] .av-smile{opacity:0}
+.avatar[data-state="speaking"] .av-talk{opacity:1;animation:av-talk 1.1s infinite}
+.avatar[data-state="speaking"] .av-head{animation:av-nod 2.4s ease-in-out infinite}
+.avatar[data-state="listening"] .av-tilt{transform:rotate(5deg) translateY(-4px)}
+.avatar[data-state="listening"] .av-brows{transform:translateY(-4px)}
+.avatar[data-state="thinking"] .av-look{transform:translate(4px,-5px)}
+.avatar[data-state="thinking"] .av-tilt{transform:rotate(-3deg)}
+.avatar[data-state="thinking"] .av-brows{transform:translateY(-3px) rotate(-3deg)}
+@keyframes av-blink{0%,92%,97%,100%{transform:scaleY(1)}94.5%{transform:scaleY(.1)}}
+@keyframes av-breathe{50%{transform:translateY(-3px) rotate(-.8deg)}}
+@keyframes av-nod{25%{transform:rotate(-2deg) translateY(-2px)}50%{transform:rotate(1deg)}75%{transform:rotate(-1deg) translateY(-3px)}}
+@keyframes av-talk{0%,100%{transform:scaleY(.3)}18%{transform:scaleY(1)}34%{transform:scaleY(.5)}50%{transform:scaleY(.95) scaleX(.9)}66%{transform:scaleY(.2)}82%{transform:scaleY(.75)}}
+/* sound rings around the avatar: lime while she speaks, navy while she listens */
+.ag-orb{position:relative}
+.ag-orb::before,.ag-orb::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--neon);opacity:0;pointer-events:none}
+.ag-orb[data-state="speaking"]::before,.ag-orb[data-state="speaking"]::after{animation:ring 1.6s ease-out infinite}
+.ag-orb[data-state="speaking"]::after,.ag-orb[data-state="listening"]::after{animation-delay:.8s}
+.ag-orb[data-state="listening"]::before,.ag-orb[data-state="listening"]::after{border-color:rgba(19,48,110,.45);animation:ring 1.6s ease-out infinite}
+/* floating captions: only the latest sentences, beside the avatar */
+.ag-captions{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:12px;min-height:clamp(220px,34vh,420px)}
+.cap{margin:0;max-width:min(100%,440px);padding:14px 18px;border-radius:22px;border-bottom-right-radius:6px;font-size:clamp(17px,1.25vw,24px);font-weight:640;
+  line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere;box-shadow:0 22px 44px -24px rgba(10,31,68,.5);animation:cap-float 3.6s ease-in-out infinite alternate}
+.cap:nth-child(2){animation-delay:-1.8s}
+.cap-agent{background:#fff;color:var(--ink)}
+.cap-user{background:var(--ink);color:#fff}
+.cap.is-interim{opacity:.7}
+.cap-who{display:block;margin-bottom:4px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.55}
+.cap-typing{display:flex;gap:6px;padding:18px 20px}
+.cap-typing i{width:8px;height:8px;border-radius:50%;background:var(--ink);animation:blink .9s infinite}
+.cap-typing i:nth-child(2){animation-delay:.15s}
+.cap-typing i:nth-child(3){animation-delay:.3s}
+@keyframes cap-float{to{translate:0 -7px}}
+/* input, tools and languages in one compact dock under the mic */
+.ag-dock{--q:clamp(0, (var(--a) - .7) * 3.3, 1);display:grid;justify-items:center;gap:10px;width:min(100%,420px);margin-top:14px;opacity:var(--q);translate:0 calc((1 - var(--q)) * 16px)}
+.ag-dock .talk-input{width:100%;margin:0}
+.ag-tools{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
+.ag-dock .t-error{margin:0}
+@media (max-width:1100px){.ag-chat{order:1}.ag-captions{min-height:0;align-items:stretch}.cap{max-width:none}}
+@media (prefers-reduced-motion:reduce){.av-head,.av-eyes,.cap{animation:none}}

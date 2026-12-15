@@ -13,6 +13,7 @@ type Props = {
 };
 
 function Field({ label, value, wide }: { label: string; value: string | null; wide?: boolean }) {
+  if (!value) return null; // fields appear as they are filled ("Still needed" below lists the rest)
   return (
     <div className={`of ${wide ? "of-wide" : ""} ${value ? "is-set" : ""}`}>
       <dt>{label}</dt>
