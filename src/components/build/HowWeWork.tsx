@@ -1,16 +1,16 @@
 "use client";
 
 import { useEffect, useRef, type CSSProperties } from "react";
-import { BUILDS, KINDS, buildsOfKind, firstOfKind } from "@/lib/builds";
+import { STEPS, PHASES, stepsOfPhase } from "@/lib/how";
 import { webglOK } from "@/components/story/scene";
 import { lockScroll, scrollByY, scrollToY } from "@/lib/scroll";
 import { createSpiral, type SpiralApi } from "./spiral";
 import { drawCardArt, loadPhotos } from "./cardArt";
 
-const N = BUILDS.length;
+const N = STEPS.length;
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 const STEP_SVH = 46; // scroll length per card
-const WORD = ["What", "we", "build"];
+const WORD = ["How", "we", "work"];
 /** letters of the lettering, numbered across the lines (for the scroll wave) */
 const WORD_CH = WORD.reduce<{ w: string; chs: { ch: string; i: number }[] }[]>((acc, w) => {
   const start = acc.reduce((n, x) => n + x.chs.length, 0);
@@ -19,10 +19,10 @@ const WORD_CH = WORD.reduce<{ w: string; chs: { ch: string; i: number }[] }[]>((
 }, []);
 
 /**
- * "What we build": the photo cards on their spiral, over giant faded lettering that moves with the scroll.
+ * "How we work": the steps as photo cards on their spiral, over giant faded lettering that moves with the scroll.
  * Click (or Enter) opens a card: it presses, then flies into a slot beside its details.
  */
-export function BuildSpiral() {
+export function HowWeWork() {
   const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -40,10 +40,10 @@ export function BuildSpiral() {
     const reduceMQ = matchMedia("(prefers-reduced-motion: reduce)");
     const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
     const html = document.documentElement;
-    const photos = BUILDS.map((b) => b.photo);
+    const photos = STEPS.map((b) => b.photo);
 
     /* ───── no WebGL: a static grid of the same card art ───── */
-    const drawFallback = () => $$<HTMLCanvasElement>(".bs-fallback canvas").forEach((cv, i) => drawCardArt(cv, BUILDS[i]));
+    const drawFallback = () => $$<HTMLCanvasElement>(".bs-fallback canvas").forEach((cv, i) => drawCardArt(cv, STEPS[i]));
     if (!webglOK()) {
       section.classList.add("no-spiral");
       drawFallback();
@@ -79,7 +79,7 @@ export function BuildSpiral() {
     function setActive(i: number) {
       if (i === active) return;
       active = i;
-      const b = BUILDS[i];
+      const b = STEPS[i];
       live.textContent = `${pad(i)} of ${N}: ${b.name}. ${b.title}. Press Enter for details.`;
       nowI.textContent = pad(i);
       replay(nowNum);
@@ -88,8 +88,8 @@ export function BuildSpiral() {
       ticks.forEach((t) => t.classList.toggle("is-on", Number(t.dataset.card) === i));
       if (b.kind === activeKind) return;
       activeKind = b.kind;
-      nowKind.style.setProperty("--c", KINDS[b.kind].colour);
-      nowKind.replaceChildren(...KINDS[b.kind].name.split(" ").map((w, j) => {
+      nowKind.style.setProperty("--c", PHASES[b.kind].colour);
+      nowKind.replaceChildren(...PHASES[b.kind].name.split(" ").map((w, j) => {
         const outer = document.createElement("span"), inner = document.createElement("span");
         outer.className = "w";
         inner.textContent = w;
@@ -107,7 +107,7 @@ export function BuildSpiral() {
     const caseKicker = $(".bs-case-kicker-text"), caseDot = $(".bs-case-dot"), caseName = $(".bs-case-name"), caseTitle = $(".bs-case-title");
     const caseBody = $(".bs-case-body"), caseInc = $(".bs-case-includes"), caseKind = $(".bs-case-kind"), caseGuard = $(".bs-case-guard");
     function fillCase(i: number) {
-      const b = BUILDS[i], k = KINDS[b.kind];
+      const b = STEPS[i], k = PHASES[b.kind];
       caseDot.style.background = k.colour;
       caseKicker.textContent = `${k.name} · ${pad(i)} / ${N}`;
       caseName.textContent = b.name;
@@ -163,16 +163,10 @@ export function BuildSpiral() {
       offs.push(() => el.removeEventListener(ev, fn, opt));
     };
     on($(".bs-case-close"), "click", closeCase);
-    kindBtns.forEach((k, j) => on(k, "click", () => toCard(firstOfKind(j))));
+    kindBtns.forEach((k, j) => on(k, "click", () => toCard(stepsOfPhase(j)[0].i)));
     on($(".bs-case-prev"), "click", () => openIdx >= 0 && openCase((openIdx - 1 + N) % N));
     on($(".bs-case-next"), "click", () => openIdx >= 0 && openCase((openIdx + 1) % N));
     on($(".bs-case-cta"), "click", () => closeCase());
-    // "Examples" in a service sheet: jump to that card and open it
-    on(window, "build:open", (e) => {
-      const i = (e as CustomEvent<{ index: number }>).detail.index;
-      scrollToY(cardY(i), false);
-      setTimeout(() => openCase(i), 160);
-    });
     on(caseLayer, "click", (e) => { if (e.target === caseLayer || (e.target as HTMLElement).classList.contains("bs-case-slot")) closeCase(); });
 
     // keep wheel/touch on the page from moving the spiral while the detail view is open (Lenis handles most of it)
@@ -342,16 +336,14 @@ export function BuildSpiral() {
   return (
     <section
       ref={sectionRef}
-      className="build"
-      id="products"
-      aria-label="What we build: example builds"
+      className="build how"
+      id="how"
+      data-scroll-stop=""
+      aria-label="How we work: the steps"
       data-light-zone
       style={{ "--n": N, "--step": `${STEP_SVH}svh` } as CSSProperties}
     >
       <div className="build-track">
-        {KINDS.map((k, i) => (
-          <span key={k.name} className="anchor" id={i === 3 ? "systems" : undefined} style={{ top: `calc(${firstOfKind(i)} * var(--step))` }} />
-        ))}
         <div className="build-pin">
           {/* giant lettering behind the cards: faint, drifting line against line, with a fill that follows the scroll */}
           <div className="bs-word" aria-hidden="true">
@@ -372,12 +364,12 @@ export function BuildSpiral() {
             <p className="bs-now-title" />
           </div>
           {/* the four kinds, one tick per card; click to jump to a kind */}
-          <nav className="bs-kinds" aria-label="Jump to a kind of build">
-            {KINDS.map((k, j) => (
+          <nav className="bs-kinds" aria-label="Jump to a phase">
+            {PHASES.map((k, j) => (
               <button key={k.name} type="button" className="bs-kind" style={{ "--c": k.colour } as CSSProperties}>
                 <span className="bs-kind-name">{k.name}</span>
                 <span className="bs-kind-ticks" aria-hidden="true">
-                  {buildsOfKind(j).map(({ i }) => <i key={i} data-card={i} />)}
+                  {stepsOfPhase(j).map(({ i }) => <i key={i} data-card={i} />)}
                 </span>
               </button>
             ))}
@@ -396,7 +388,7 @@ export function BuildSpiral() {
             tabIndex={0}
             role="group"
             aria-roledescription="carousel"
-            aria-label={`What we build: ${N} example builds. Scroll or use the arrow keys to move through them, Enter to open the one in front.`}
+            aria-label={`How we work: ${N} steps. Scroll or use the arrow keys to move through them, Enter to open the one in front.`}
           >
             <canvas aria-hidden="true" />
           </div>
@@ -414,15 +406,15 @@ export function BuildSpiral() {
               <p className="bs-case-body" />
               <ul className="bs-case-includes" aria-label="Includes" />
               <dl className="bs-case-meta">
-                <div><dt>Kind</dt><dd className="bs-case-kind" /></div>
-                <div><dt>Guardrail</dt><dd className="bs-case-guard" /></div>
+                <div><dt>Phase</dt><dd className="bs-case-kind" /></div>
+                <div><dt>Why</dt><dd className="bs-case-guard" /></div>
               </dl>
               <div className="bs-case-actions">
-                <a className="bs-case-cta" href="#agent">Talk to Maya about this <span aria-hidden="true">↗</span></a>
-                <button type="button" className="bs-round bs-case-prev" aria-label="Previous build">
+                <a className="bs-case-cta" href="#start">Start with a call <span aria-hidden="true">↗</span></a>
+                <button type="button" className="bs-round bs-case-prev" aria-label="Previous step">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 5l-5 5 5 5" /></svg>
                 </button>
-                <button type="button" className="bs-round bs-case-next" aria-label="Next build">
+                <button type="button" className="bs-round bs-case-next" aria-label="Next step">
                   <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 5l5 5-5 5" /></svg>
                 </button>
               </div>
@@ -436,7 +428,7 @@ export function BuildSpiral() {
 
       {/* without WebGL: the same cards as a plain grid */}
       <ul className="bs-fallback">
-        {BUILDS.map((b) => (
+        {STEPS.map((b) => (
           <li key={b.name}>
             <canvas width={1024} height={640} aria-hidden="true" />
             <h3>{b.name}</h3>

@@ -1,61 +1,88 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 /**
- * Sticky card stacking. Two places on the page work like a deck of cards: the section underneath stays pinned and
- * recedes (scales down, lifts a little, darkens) while the next section slides up over it with rounded top corners.
- *
- *   hero (#story, pinned stage + fixed 3D canvas)  ←  Talk to Maya (#agent)
- *   "What we build" title (#handoff pin)           ←  the card spiral (#products)
+ * Scroll-driven overlaps. Talk to Maya (#agent) plays over the hero's own film: the hero copy fades and the film dims
+ * while the section rises in. The card spiral (#products) stacks on the pinned "What we build" title like a card.
  *
  * The overlap itself is plain CSS (the covering section has a negative top margin, the one below a sticky pin);
- * this only writes progress values as CSS variables on <html>, and CSS turns them into motion:
- *   --s-hero   0→1 as the agent card covers the hero, back to 0 as it leaves again (the tray grows back)
- *   --e-hero   0→1 while the agent card slides in (shade on the hero)
- *   --a-in     0→1 while the agent card slides in, then stays 1 (drives the agent section's fly-in)
+ * this only writes progress values as CSS variables, and CSS turns them into motion:
+ *   --s-hero   0→1 as the agent section covers the hero, back to 0 as it leaves again (the tray grows back)
+ *   --e-hero   0→1 while the agent section comes in (shade on the hero)
+ *   --a-in     0→1 while the agent section comes in, then stays 1 (fades the hero copy)
  *   --a-p      0→1 as the docked agent section scrolls away (drifts its giant lettering)
  *   --s-build  0→1 as the card spiral covers the title screen
- *   --r-agent, --r-build  corner radius of the covering card, easing to 0 as it docks
- *   --bd       the dark backdrop seen around a receding layer
- * While a covering section is still on its way in it also gets .card-in: it arrives as a small tilted card that grows
+ *   --r-build  corner radius of the covering card, easing to 0 as it docks
+ *   --s-how    0→1 as "How we work" (#how) covers the build stage (the stage recedes, #how flies in as a card)
+ *   --r-how    its corner radius, easing to 0 as it docks
+ * plus the opacity of the dark backdrop seen around a receding layer.
+ * Each variable is written only on the elements that read it, and only when it changes: a custom property changed on
+ * <html> restyles the whole page, every frame.
+ * While the build stage (and later "How we work") is still on its way in it also gets .card-in: it arrives as a small tilted card that grows
  * and straightens as it docks (CSS at the end of globals.css). The class drops once docked so no transform is left on
  * the section (a transform would break the position:fixed cursor inside #products).
  */
 export function StackFx() {
+  const bdRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const html = document.documentElement;
     const agent = document.getElementById("agent");
     const build = document.getElementById("products");
+    const how = document.getElementById("how");
+    const q = (s: string) => [...document.querySelectorAll<HTMLElement>(s)];
+    const targets: Record<string, HTMLElement[]> = {
+      "--s-hero": q("#gl, .hero-film, .stage"),
+      "--e-hero": q(".stage"),
+      "--a-in": q(".stage"),
+      "--a-p": q(".agent-bg"),
+      "--s-build": [...q(".handoff-pin"), ...(build ? [build] : [])],
+      "--r-build": build ? [build] : [],
+      "--s-how": [...q(".bsh-pin"), ...(how ? [how] : [])],
+      "--r-how": how ? [how] : [],
+    };
+    const last: Record<string, string> = {};
     const clamp = (x: number) => Math.min(1, Math.max(0, x));
     let raf = 0;
-    const set = (k: string, v: number) => html.style.setProperty(k, v.toFixed(4));
+    const set = (k: string, v: number) => {
+      const s = v.toFixed(4);
+      if (last[k] === s) return;
+      last[k] = s;
+      for (const el of targets[k]) el.style.setProperty(k, s);
+    };
 
     const update = () => {
       raf = 0;
       const vh = innerHeight;
+      // read everything first, then write
+      const ar = agent?.getBoundingClientRect();
+      const br = build?.getBoundingClientRect();
+      const hr = how?.getBoundingClientRect();
       let bd = 0;
-      if (agent) {
-        const r = agent.getBoundingClientRect();
-        const enter = r.top > 0 ? clamp((vh - r.top) / vh) : 1;
-        const s = r.top > 0 ? enter : clamp(r.bottom / vh);
+      if (agent && ar) {
+        const enter = ar.top > 0 ? clamp((vh - ar.top) / vh) : 1;
+        const s = ar.top > 0 ? enter : clamp(ar.bottom / vh);
         set("--s-hero", s);
-        set("--e-hero", r.bottom < vh ? 0 : enter);
+        set("--e-hero", ar.bottom < vh ? 0 : enter);
         set("--a-in", enter);
-        set("--a-p", clamp(-r.top / r.height));
-        agent.classList.toggle("card-in", enter < 1);
-        set("--r-agent", clamp(r.top / (0.3 * vh)));
+        set("--a-p", clamp(-ar.top / ar.height));
+        // content plays in once the section is nearly home: smooth scrolling eases into the last pixels slowly (or stops short)
+        agent.classList.toggle("is-out", enter < 0.85);
         bd = s;
       }
-      if (build) {
-        const r = build.getBoundingClientRect();
-        const s = r.top > 0 ? clamp((vh - r.top) / vh) : 1;
+      if (build && br) {
+        const s = br.top > 0 ? clamp((vh - br.top) / vh) : 1;
         set("--s-build", s);
         build.classList.toggle("card-in", s < 1);
-        if (r.top > 0) bd = Math.max(bd, s);
-        set("--r-build", clamp(r.top / (0.3 * vh)));
+        if (br.top > 0) bd = Math.max(bd, s);
+        set("--r-build", clamp(br.top / (0.3 * vh)));
       }
-      set("--bd", bd);
+      if (how && hr) {
+        const s = hr.top > 0 ? clamp((vh - hr.top) / vh) : 1;
+        set("--s-how", s);
+        how.classList.toggle("card-in", s < 1);
+        set("--r-how", clamp(hr.top / (0.3 * vh)));
+      }
+      if (bdRef.current) bdRef.current.style.opacity = bd.toFixed(3);
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(update); };
     update();
@@ -65,8 +92,8 @@ export function StackFx() {
       cancelAnimationFrame(raf);
       removeEventListener("scroll", on);
       removeEventListener("resize", on);
-      ["--s-hero", "--e-hero", "--a-in", "--a-p","--r-agent", "--s-build", "--r-build", "--bd"].forEach((k) => html.style.removeProperty(k));
+      for (const [k, els] of Object.entries(targets)) els.forEach((el) => el.style.removeProperty(k));
     };
   }, []);
-  return null;
+  return <div ref={bdRef} className="stack-bd" aria-hidden="true" />;
 }

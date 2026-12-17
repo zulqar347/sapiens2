@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BUILDS, KINDS } from "@/lib/builds";
+import { STEPS, PHASES } from "@/lib/how";
 import { drawCardArt, ART_W, ART_H } from "./cardArt";
 
 /**
@@ -165,7 +165,7 @@ void main(){
 }`;
 
 export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): SpiralApi {
-  const N = BUILDS.length;
+  const N = STEPS.length;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
@@ -263,7 +263,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   const shadowGeo = new THREE.PlaneGeometry(CARD_W * 1.32, CARD_H * 1.5);
-  const cards = BUILDS.map((b, idx) => {
+  const cards = STEPS.map((b, idx) => {
     const art = document.createElement("canvas");
     art.width = ART_W;
     art.height = ART_H;
@@ -274,7 +274,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     const mat = new THREE.ShaderMaterial({
       uniforms: {
-        uMap: { value: tex }, uColor: { value: new THREE.Color(KINDS[b.kind].colour) }, uStage: { value: STAGE.clone() },
+        uMap: { value: tex }, uColor: { value: new THREE.Color(PHASES[b.kind].colour) }, uStage: { value: STAGE.clone() },
         uCorePos: { value: new THREE.Vector3() }, uAlpha: { value: 1 }, uFog: { value: 0 }, uHover: { value: 0 }, uGlint: { value: -1 },
       },
       vertexShader: cardVert, fragmentShader: cardFrag, side: THREE.DoubleSide, transparent: true,

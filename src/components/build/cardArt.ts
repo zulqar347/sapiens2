@@ -1,4 +1,5 @@
-import { KINDS, type Build } from "@/lib/builds";
+import type { Build } from "@/lib/builds";
+import { PHASES } from "@/lib/how";
 
 /** Card art for the spiral, drawn on a 1024×640 canvas: a colour field, a photo panel and a big condensed headline.
  *  Until a card's photo has loaded, an illustrated panel (one motif per kind) stands in. */
@@ -241,7 +242,7 @@ function pill(ctx: CanvasRenderingContext2D, name: string, right: number, cy: nu
 }
 
 export function drawCardArt(canvas: HTMLCanvasElement, b: Build) {
-  const k = KINDS[b.kind];
+  const k = PHASES[b.kind];
   const ctx = canvas.getContext("2d")!;
   const W = ART_W, H = ART_H, m = 30;
   ctx.clearRect(0, 0, W, H);

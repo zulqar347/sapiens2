@@ -23,8 +23,10 @@ export function AgentSection() {
   const words = ["Talk", "to", `${name}.`];
 
   return (
-    <section id="agent" className="agent" aria-labelledby="agent-title">
+    <section id="agent" className="agent" aria-labelledby="agent-title" data-dark-zone="" data-scroll-stop="">
       <div className="agent-bg" aria-hidden="true">{name}</div>
+      {/* glow on the robot's visor in the hero film (only with the robot film, see .hero-robot in globals.css) */}
+      <div className="ag-visor" data-state={a.state} aria-hidden="true" />
 
       <div className="agent-inner">
         <header className="ag-head">

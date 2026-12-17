@@ -8,6 +8,8 @@ import { Magnetic } from "@/components/ui/Magnetic";
 
 /** Fraction of the story progress the hero section itself covers; the rest (hand-off) happens at the products section. */
 const STORY_END = 0.8;
+/** Story progress over which the hero film's journey plays, first frame to last (lines up with the three captions). */
+const JOURNEY = [0.03, 0.78] as const;
 
 const capWin = [
   [0.1, 0.15, 0.32, 0.37],
@@ -17,7 +19,12 @@ const capWin = [
 
 const TITLE = "Sapiens.";
 
+const visCache = new WeakMap<HTMLElement, string>();
 function setVis(el: HTMLElement, o: number, dy = 0) {
+  // skip unchanged values: these run every frame, and a style write followed by a layout read forces a restyle
+  const key = `${o.toFixed(3)}|${dy.toFixed(1)}`;
+  if (visCache.get(el) === key) return;
+  visCache.set(el, key);
   el.style.opacity = o.toFixed(3);
   el.style.transform = dy ? `translate3d(0,${dy.toFixed(1)}px,0)` : "";
   el.style.visibility = o <= 0.001 ? "hidden" : "visible";
@@ -45,8 +52,8 @@ function readProgress() {
 
 export function Story() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const mediaRef = useRef<HTMLDivElement>(null);
-  const posterRef = useRef<HTMLImageElement>(null);
+  const loopRef = useRef<HTMLVideoElement>(null);
+  const idleRef = useRef<HTMLVideoElement>(null);
   const framesRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -66,6 +73,7 @@ export function Story() {
     requestAnimationFrame(() => html.classList.add("is-loaded"));
 
     function updateOverlay(p: number) {
+      const storyBottom = story.getBoundingClientRect().bottom; // read before the writes below
       const h = seg(p, ...T.heroOut);
       heroEls.forEach((el) => setVis(el, 1 - h, -h * 36));
       captions.forEach((el, i) => {
@@ -84,51 +92,97 @@ export function Story() {
         });
       }
       if (fallbackArt && html.classList.contains("no-webgl")) setVis(fallbackArt, 1 - seg(p, 0.76, 0.84));
-      header?.classList.toggle("is-scrolled", p > 0.02 || story.getBoundingClientRect().bottom < innerHeight);
+      header?.classList.toggle("is-scrolled", p > 0.02 || storyBottom < innerHeight);
     }
 
-    /* hero media (Higgsfield still + scroll-scrubbed frames), aligned to the 3D tray */
-    const frameImgs: HTMLImageElement[] = [];
-    if (media.trayFrames) {
-      const { pattern, count } = media.trayFrames;
-      for (let i = 0; i < count; i++) {
+    /* hero film: the ambient loop until the first scroll, then the journey frames scrubbed by scroll */
+    const film = media.heroFilm;
+    const loop = loopRef.current;
+    const idle = idleRef.current;
+    const cv = framesRef.current;
+    const ctx = cv?.getContext("2d") ?? null;
+    const frames: HTMLImageElement[] = [];
+    const loaded: boolean[] = [];
+    let anyLoaded = false, dirty = true, lastKey = -1;
+    if (film) html.classList.add("hero-film-on");
+    if (film && film.frames.count > film.journey) html.classList.add("hero-robot");
+    // frames load after the page itself: a coarse pass first (every 6th) so scrubbing works early, then the gaps
+    const loadFrames = () => {
+      if (!film) return;
+      const n = film.frames.count;
+      const order = [...Array(n).keys()].sort((a, b) => Number(a % 6 !== 0) - Number(b % 6 !== 0) || a - b);
+      let next = 0;
+      const pump = () => {
+        const i = order[next++];
+        if (i === undefined) return;
         const im = new Image();
         im.decoding = "async";
-        im.src = framePath(pattern, i + 1);
-        frameImgs.push(im);
+        im.onload = () => { loaded[i] = anyLoaded = dirty = true; pump(); };
+        im.onerror = pump;
+        im.src = framePath(film.frames.pattern, i + 1);
+        frames[i] = im;
+      };
+      for (let k = 0; k < 4; k++) pump(); // 4 at a time: leaves bandwidth for everything else
+    };
+    if (film) {
+      if (document.readyState === "complete") loadFrames();
+      else addEventListener("load", loadFrames, { once: true });
+    }
+    const sizeCanvas = () => {
+      if (!cv) return;
+      const r = Math.min(devicePixelRatio || 1, 1.5);
+      cv.width = Math.round(innerWidth * r);
+      cv.height = Math.round(innerHeight * r);
+      dirty = true;
+    };
+    sizeCanvas();
+    // draw like object-fit: cover
+    const cover = (im: HTMLImageElement) => {
+      const s = Math.max(cv!.width / im.naturalWidth, cv!.height / im.naturalHeight);
+      const w = im.naturalWidth * s, h = im.naturalHeight * s;
+      ctx!.drawImage(im, (cv!.width - w) / 2, (cv!.height - h) / 2, w, h);
+    };
+    function drawFrame(f: number) {
+      if (!ctx || !anyLoaded) return;
+      const key = Math.round(f * 50);
+      if (key === lastKey && !dirty) return;
+      lastKey = key;
+      dirty = false;
+      const i = Math.floor(f);
+      let base = i;
+      for (let d = 1; !loaded[base] && d < film!.frames.count; d++) base = loaded[i - d] ? i - d : loaded[i + d] ? i + d : base;
+      if (!loaded[base]) return;
+      ctx.globalAlpha = 1;
+      cover(frames[base]);
+      // blend into the next frame so the journey's frames scrub as smoothly as many more (not the walk-in: a moving robot would ghost)
+      const frac = f - i;
+      if (base === i && frac > 0.02 && loaded[i + 1] && i + 1 < film!.journey) {
+        ctx.globalAlpha = frac;
+        cover(frames[i + 1]);
+        ctx.globalAlpha = 1;
       }
     }
-    let lastFrame = -1;
-    function updateMedia(p: number, scene: SceneApi | null) {
-      const box = mediaRef.current;
-      if (!box) return;
-      const hasFrames = frameImgs.length > 0;
-      const hasPoster = !!media.heroPoster;
-      if (!hasFrames && !hasPoster) return;
-      const rectFr = (hasFrames ? media.trayFrames!.trayRect : media.heroPoster!.trayRect);
-      const r = scene?.trayRect();
-      if (r && r.w > 0) {
-        const imgW = r.w / rectFr[2];
-        const ref = hasFrames ? frameImgs[0] : posterRef.current;
-        const ratio = ref && ref.naturalWidth ? ref.naturalHeight / ref.naturalWidth : 9 / 16;
-        const imgH = imgW * ratio;
-        box.style.width = `${imgW}px`;
-        box.style.height = `${imgH}px`;
-        box.style.transform = `translate3d(${r.x - rectFr[0] * imgW}px, ${r.y - rectFr[1] * imgH}px, 0)`;
-      }
-      // with frames: hold through the unlock, crossfade into the live 3D as the parts emerge
-      const o = hasFrames ? 1 - seg(p, 0.14, 0.19) : 1 - seg(p, 0.004, 0.03);
-      box.style.opacity = o.toFixed(3);
-      box.style.visibility = o <= 0.001 ? "hidden" : "visible";
-      if (hasFrames && o > 0) {
-        const idx = Math.round(seg(p, 0, T.unlock[1]) * (frameImgs.length - 1));
-        const im = frameImgs[idx];
-        const cv = framesRef.current;
-        if (cv && im.complete && im.naturalWidth && idx !== lastFrame) {
-          if (cv.width !== im.naturalWidth) { cv.width = im.naturalWidth; cv.height = im.naturalHeight; }
-          cv.getContext("2d")!.drawImage(im, 0, 0);
-          lastFrame = idx;
-        }
+    function updateFilm(p: number, on: boolean, cut: number, enter: number) {
+      const box = loop?.parentElement;
+      if (!film || !box || !loop) return;
+      box.style.visibility = on ? "visible" : "hidden";
+      // the film stays behind the agent section and leaves with it: below its bottom edge the 3D hand-off shows
+      box.style.clipPath = cut > 0 ? `inset(0 0 ${cut.toFixed(0)}px 0)` : "";
+      // the loop holds until the first scroll (or until frames exist), then hands over to the journey
+      const lo = anyLoaded ? 1 - seg(p, 0.004, 0.035) : 1;
+      loop.style.opacity = lo.toFixed(3);
+      const play = on && lo > 0 && !reduceMQ.matches;
+      if (play && loop.paused) loop.play().catch(() => {});
+      else if (!play && !loop.paused) loop.pause();
+      // the journey, then (as the agent section comes in) the walk-in, then the idle loop once it is in
+      const last = film.journey - 1, walk = film.frames.count - film.journey;
+      if (on && lo < 1) drawFrame(walk && enter > 0 ? last + enter * walk : seg(p, JOURNEY[0], JOURNEY[1]) * last);
+      if (idle) {
+        if (enter > 0 && idle.preload === "none") idle.preload = "auto"; // fetched once the walk-in starts
+        const show = on && enter >= 1;
+        idle.style.opacity = show ? "1" : "0";
+        if (show && !reduceMQ.matches && idle.paused) idle.play().catch(() => {});
+        else if (!show && !idle.paused) idle.pause();
       }
     }
 
@@ -157,24 +211,32 @@ export function Story() {
       const p = readProgress();
       ps = reduce ? p : lerp(ps, p, 1 - Math.exp(-dt * 7));
       if (Math.abs(ps - p) < 0.0002) ps = p;
-      updateOverlay(ps);
-      if (!scene) return;
-      // skip drawing while the agent section covers the screen, and once the dark iris has closed over the deck
       const agent = document.getElementById("agent")?.getBoundingClientRect();
-      const covered = !!agent && agent.top <= 0 && agent.bottom >= innerHeight;
       const handoffTop = document.getElementById("handoff")?.getBoundingClientRect().top ?? 0;
+      updateOverlay(ps);
+      // the film is the background of both the hero and the agent section (which plays over it)
+      const filmOn = !!film && (agent ? agent.bottom > 0 : ps < STORY_END);
+      updateFilm(ps, filmOn, agent ? innerHeight - agent.bottom : 0, agent ? clamp(1 - agent.top / innerHeight) : 0);
+      // with the film, the 3D scene (only needed for the hand-off deck) starts once the agent section fills the screen
+      if (!sceneTried && glOK && (!filmOn || (!!agent && agent.top <= 0))) initScene(); // fallback if idle never came
+      if (!scene) return;
+      // skip drawing while the film or the agent section fills the screen, and once the dark iris has closed over the deck
+      const covered = !!agent && agent.bottom >= innerHeight && (filmOn || agent.top <= 0);
       const active = !covered && -handoffTop < 1.45 * innerHeight;
       canvas.style.visibility = active ? "visible" : "hidden";
       if (!active) return;
       scene.render(ps, time, reduce);
-      updateMedia(ps, scene);
     }
 
-    const onResize = () => scene?.resize();
-    if (webglOK()) {
+    const onResize = () => { scene?.resize(); sizeCanvas(); };
+    addEventListener("resize", onResize);
+    const glOK = webglOK();
+    if (!glOK) html.classList.add("no-webgl");
+    let sceneTried = false;
+    function initScene() {
+      sceneTried = true;
       try {
         scene = createScene({ canvas, cards: getCards, pointer, robotUrls: media.robots });
-        addEventListener("resize", onResize);
         scene.render(ps, 0, reduceMQ.matches);
         html.classList.add("gl-ready");
         document.fonts?.ready.then(() => scene?.refreshText());
@@ -187,41 +249,54 @@ export function Story() {
         scene = null;
         html.classList.add("no-webgl");
       }
-    } else {
-      html.classList.add("no-webgl");
+    }
+    if (glOK && !film) initScene(); // without the film the 3D tray is the hero, so it starts right away
+    // with the film it is only needed for the hand-off deck: build it (and compile its shaders, a long task) while the
+    // page is idle after loading, not at the moment the visitor scrolls to it
+    let alive = true, idleId = 0;
+    const idleInit = () => { if (alive && !sceneTried) initScene(); };
+    const scheduleInit = () => { idleId = "requestIdleCallback" in window ? requestIdleCallback(idleInit, { timeout: 4000 }) : setTimeout(idleInit, 1500) as unknown as number; };
+    if (glOK && film) {
+      if (document.readyState === "complete") scheduleInit();
+      else addEventListener("load", scheduleInit, { once: true });
     }
     raf = requestAnimationFrame(tick);
 
     return () => {
+      alive = false;
+      removeEventListener("load", scheduleInit);
+      if ("cancelIdleCallback" in window) cancelIdleCallback(idleId); else clearTimeout(idleId);
       cancelAnimationFrame(raf);
       removeEventListener("pointermove", onPointer);
       document.removeEventListener("pointerleave", onLeave);
       removeEventListener("resize", onResize);
+      removeEventListener("load", loadFrames);
+      frames.forEach((im) => { im.onload = im.onerror = null; });
+      loop?.pause();
+      idle?.pause();
       scene?.dispose();
-      html.classList.remove("gl-ready", "no-webgl");
+      html.classList.remove("gl-ready", "no-webgl", "hero-film-on", "hero-robot");
     };
   }, []);
 
+  const film = media.heroFilm;
   return (
     <>
       <canvas id="gl" ref={canvasRef} aria-hidden="true" />
-      {(media.heroPoster || media.trayFrames) && (
-        <div className="hero-media" ref={mediaRef} aria-hidden="true">
-          {media.trayFrames ? (
-            <canvas ref={framesRef} />
-          ) : (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img ref={posterRef} src={media.heroPoster!.src} alt="" fetchPriority="high" />
-          )}
+      {film && (
+        <div className="hero-film" aria-hidden="true">
+          <canvas ref={framesRef} />
+          <video ref={loopRef} src={film.loop} poster={film.poster} muted loop playsInline preload="auto" />
+          {film.idle && <video ref={idleRef} className="hero-idle" src={film.idle} muted loop playsInline preload="none" />}
         </div>
       )}
 
-      <section className="story" id="story" aria-label="How an agent system comes together">
+      <section className="story" id="story" aria-label="A business that runs itself, step by step" data-dark-zone={film ? "" : undefined}>
         <span className="anchor" id="top" style={{ top: 0 }} />
         <span className="anchor" id="unfold" />
         <span className="anchor" id="agents-story" />
         <div className="stage">
-          <div className="fallback" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fallbackSvg }} />
+          {!film && <div className="fallback" aria-hidden="true" dangerouslySetInnerHTML={{ __html: fallbackSvg }} />}
 
           <div className="hero-copy">
             <h1 className="title" data-hero aria-label={TITLE}>
@@ -238,7 +313,7 @@ export function Story() {
               </p>
               <Magnetic>
                 <a className="cta" href="#unfold">
-                  Experience the architecture
+                  Step inside
                   <span className="cta-arrow" aria-hidden="true">
                     <svg viewBox="0 0 16 16"><path d="M8 3v10M3.5 8.5 8 13l4.5-4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </span>
@@ -249,24 +324,24 @@ export function Story() {
 
           <div className="captions">
             <div className="caption" data-caption>
-              <h2>First, we open up the work.</h2>
-              <p>Every process is a set of parts: an inbox, a spreadsheet, an approval, a handoff. We take it apart to find the pieces an agent can own.</p>
+              <h2>2 a.m. Nobody on shift.</h2>
+              <p>The doors are locked and the lights are low, but the orders keep coming in. Someone still has to answer them.</p>
             </div>
             <div className="caption" data-caption>
-              <h2>Then agents take the parts.</h2>
-              <p>Each agent gets one job, the tools it needs and clear limits. One writes the code, one moves the data, one checks the result.</p>
+              <h2>Agents take the work.</h2>
+              <p>One answers, one takes the order, one sends it to the kitchen. Each has one job, the tools it needs and clear limits.</p>
             </div>
             <div className="caption" data-caption>
-              <h2>It goes back together as one system.</h2>
+              <h2>It all runs as one system.</h2>
               <p>The agents run inside the tools you already use, with logs you can read and approvals where you want them.</p>
             </div>
           </div>
 
           <ol className="rail" aria-label="Story progress">
-            <li>Open the tray</li>
-            <li>Agents step out</li>
+            <li>After hours</li>
+            <li>Doors open</li>
             <li>Agents at work</li>
-            <li>Ship to your stack</li>
+            <li>One system</li>
           </ol>
 
           <div className="status" data-hero>
@@ -275,7 +350,7 @@ export function Story() {
             <p><span>Awards: <span className="v">Best AI &amp; Software Studio 2025/2026</span></span></p>
             <p>
               <a href="#unfold">
-                Scroll to unfold matrix
+                Scroll to step inside
                 <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10L8 12Z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /></svg>
               </a>
             </p>

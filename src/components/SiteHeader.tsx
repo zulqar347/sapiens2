@@ -32,7 +32,7 @@ export function SiteHeader() {
 
   useEffect(() => {
     const el = ref.current!;
-    let last = scrollY, hidden = false, raf = 0;
+    let last = scrollY, y = last, hidden = false, raf = 0;
     const set = (h: boolean) => {
       if (h === hidden) return;
       hidden = h;
@@ -40,13 +40,14 @@ export function SiteHeader() {
     };
     const update = () => {
       raf = 0;
-      const y = scrollY, dy = y - last;
+      const dy = y - last;
       if (y < 80 || el.contains(document.activeElement)) set(false);
       else if (dy > 6) set(true);
       else if (dy < -6) set(false);
       if (Math.abs(dy) > 6 || y < 80) last = y;
     };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    // scrollY is read here, not in the frame callback: there it would follow other scripts' style writes and force a restyle
+    const onScroll = () => { y = scrollY; if (!raf) raf = requestAnimationFrame(update); };
     const onFocus = () => set(false);
     addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("focusin", onFocus);

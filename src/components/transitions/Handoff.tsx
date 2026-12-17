@@ -68,7 +68,7 @@ export function Handoff() {
   }, []);
 
   return (
-    <section ref={ref} className="handoff" id="handoff" aria-label="From the tray to what we build">
+    <section ref={ref} className="handoff" id="handoff" data-scroll-stop="1.4" aria-label="From the tray to what we build">
       <div className="handoff-pin">
         <ul className="deck" aria-label="Services">
           {KINDS.map((k, i) => (

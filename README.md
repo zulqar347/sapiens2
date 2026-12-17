@@ -106,3 +106,14 @@ Photo sources (`https://images.unsplash.com/photo-<id>`):
 - `approvals.webp` — `1450101499163-c8848c66ca85`
 - `escalation.webp` — `1600880292203-757bb62b4baf`
 - `team-chat.webp` — `1522071820081-009f0129c71c`
+
+Client strip photos (`public/media/clients/*.webp`, Unsplash, 720 px wide WebP; the client names, results and quotes in `src/lib/clients.ts` are sample content):
+
+- `grill.webp` — `1517248135467-4c7edcad34c4`
+- `brunch.webp` — `1504754524776-8f4f37790ca0`
+- `coffee.webp` — `1509042239860-f550ce710b93`
+- `clinic.webp` — `1519494026892-80bbd2d6fd0d`
+- `salon.webp` — `1560066984-138dadb4c035`
+- `warehouse.webp` — `1586528116311-ad8dd3c8310d`
+- `boutique.webp` — `1441986300917-64674bd600d8`
+- `counter.webp` — `1556740738-b6a63e27c4df`

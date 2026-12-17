@@ -5,9 +5,6 @@
  * See README.md › Assets for where each file came from.
  */
 
-/** Fractional rect [x, y, w, h] of the tray's footprint inside an image (0..1). */
-export type Rect = [number, number, number, number];
-
 export type CardMedia = { poster: string; video: string } | null;
 
 export type AvatarMedia = {
@@ -19,17 +16,20 @@ export type AvatarMedia = {
   thinking?: string;
 } | null;
 
+/** Hero film: an ambient loop that plays before the first scroll, then a journey scrubbed by scroll (one image per frame).
+ *  The journey's first frame matches the loop's shot, so the hand-over has no cut. Frames after the first `journey` ones
+ *  are the walk-in (scrubbed while the agent section comes in), and `idle` loops from the walk's last frame once it is in. */
+export type HeroFilm = { poster: string; loop: string; frames: { pattern: string; count: number }; journey: number; idle: string | null } | null;
+
 export const media: {
-  heroPoster: { src: string; trayRect: Rect } | null;
-  /** Scroll-scrubbed image sequence of the tray opening (one image per frame). */
-  trayFrames: { pattern: string; count: number; trayRect: Rect } | null;
+  heroFilm: HeroFilm;
   /** GLB robots, same style; index = role (0 typist, 1 carrier, 2 supervisor). */
   robots: [string | null, string | null, string | null];
   cards: [CardMedia, CardMedia, CardMedia, CardMedia];
   avatar: AvatarMedia;
 } = {
-  heroPoster: null,
-  trayFrames: null,
+  // Higgsfield Minimax 2.3 (loop, text-to-video) + Minimax 2.3 Fast (journey, from the loop's first frame), 2026-12-16; walk-in: Minimax 2.3 from the journey's last frame; idle: Minimax 2.3 Fast from the walk-in at 4.2s (second account)
+  heroFilm: { poster: "media/hero/poster.webp", loop: "media/hero/loop.mp4", frames: { pattern: "media/hero/f/%03d.webp", count: 121 }, journey: 71, idle: "media/hero/idle.mp4" },
   robots: [null, null, null],
   cards: [null, null, null, null],
   avatar: null,

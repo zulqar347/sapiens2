@@ -3,7 +3,7 @@ import { Magnetic } from "@/components/ui/Magnetic";
 /** The call to action after the card spiral (kept out of the spiral so that section shows only the cards). */
 export function StartBand() {
   return (
-    <section className="start-band" id="start" aria-label="Start a project">
+    <section className="start-band" id="start" data-scroll-stop="" aria-label="Start a project">
       <p>Not sure where to start? Most projects begin with one process and one agent.</p>
       <Magnetic>
         <a className="cta" href="#agent">
