@@ -8,6 +8,10 @@ const N = BUILDS.length;
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 
 /** stage colours per kind: one neutral dark grey, light text, one accent each (site lime, blue, lavender, white) */
+/** the giant name sits either side of the card: the card's centre x and its half width plus a gap, on the 1440 grid */
+const HERO_X = 695, SIDE = 226 + 26;
+/** one-word names, split where both halves still read */
+const SPLIT: Record<string, string> = { Handoffs: "Hand|offs", Warehouse: "Ware|house", Approvals: "Appro|vals", Escalation: "Escal|ation" };
 const THEMES: Record<string, string>[] = [
   { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#a9afba", Esp: "#14161a", Gold: "#e4ff3a", Tip: "#e4ff3a", Sh: "#000000", Disc: "#eceef1", Hex: "#14161a", dark: "1" },
   { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#a7b0c2", Esp: "#14161b", Gold: "#e4ff3a", Tip: "#6f97e6", Sh: "#000000", Disc: "#eceef1", Hex: "#14161b", dark: "1" },
@@ -56,35 +60,55 @@ export function BuildShowcase() {
       if (instant) { void section.offsetWidth; section.classList.remove("notr"); }
     };
 
-    /* ───── the giant name: one span per letter, in one mask per word ───── */
+    /* ───── the giant name, in two halves on either side of the card (one line above it on phones):
+       one span per letter, in one mask per word ───── */
+    const halves = (name: string) => {
+      const s = SPLIT[name];
+      if (s) return s.split("|");
+      const i = name.indexOf(" ");
+      return i < 0 ? [name, ""] : [name.slice(0, i), name.slice(i + 1)];
+    };
     const probe = document.createElement("span");
     probe.className = "bsh-probe";
     pin.append(probe);
     const words = (el: HTMLElement, name: string, hidden: boolean) => {
       const chars: HTMLElement[] = [];
       el.replaceChildren();
-      name.split(" ").forEach((w, wi) => {
-        if (wi) { const sp = document.createElement("span"); sp.className = "sp"; el.append(sp); }
-        const we = document.createElement("span");
-        we.className = "w";
-        for (const ch of w) {
-          const c = document.createElement("span");
-          c.className = "ch";
-          c.textContent = ch;
-          c.style.setProperty("--i", String(chars.length));
-          if (hidden) c.style.transform = "translateY(105%)";
-          we.append(c);
-          chars.push(c);
-        }
-        el.append(we);
+      el.classList.toggle("joined", name in SPLIT);
+      halves(name).forEach((part, hi) => {
+        const half = document.createElement("span");
+        half.className = hi ? "g gr" : "g gl";
+        el.append(half);
+        part.split(" ").filter(Boolean).forEach((w, wi) => {
+          if (wi) { const sp = document.createElement("span"); sp.className = "sp"; half.append(sp); }
+          const we = document.createElement("span");
+          we.className = "w";
+          for (const ch of w) {
+            const c = document.createElement("span");
+            c.className = "ch";
+            c.textContent = ch;
+            c.style.setProperty("--i", String(chars.length));
+            if (hidden) c.style.transform = "translateY(105%)";
+            we.append(c);
+            chars.push(c);
+          }
+          half.append(we);
+        });
       });
       return chars;
     };
     const sizeGiant = (name: string) => {
       words(probe, name, false);
-      const em = probe.getBoundingClientRect().width / 100;
-      const max = Math.min(innerWidth * 0.94, (mobileMQ.matches ? 640 : 1320) * u());
-      giant.style.fontSize = `${Math.min((mobileMQ.matches ? 96 : 250) * u(), max / em).toFixed(1)}px`;
+      if (mobileMQ.matches) {
+        const em = probe.offsetWidth / 100; // layout width: the section may be scaled while it slides in
+        giant.style.fontSize = `${Math.min(96 * u(), Math.min(innerWidth * 0.94, 640 * u()) / em).toFixed(1)}px`;
+        return;
+      }
+      // each half fills the room on its side of the card, both at one size
+      const U = u(), X = (x: number) => innerWidth / 2 + (x - 720) * U;
+      const [l, r] = [...probe.children].map((h) => (h as HTMLElement).offsetWidth / 100 || 0.01);
+      const roomL = X(HERO_X - SIDE) - innerWidth * 0.03, roomR = innerWidth * 0.97 - X(HERO_X + SIDE);
+      giant.style.fontSize = `${Math.min(170 * U, roomL / l, roomR / r).toFixed(1)}px`;
     };
     const buildGiant = (name: string, hidden: boolean) => { sizeGiant(name); return words(giant, name, hidden); };
 
@@ -340,7 +364,7 @@ export function BuildShowcase() {
       shadow.animate([{ opacity: 0, transform: "translate(-50%,-50%) scale(.5,.6)" }, { opacity: 1, transform: "translate(-50%,-50%) scale(1,1)" }], { duration: 1300, delay: 520, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" });
       fadeUp($(".bsh-acct"), 650);
       fadeUp($(".bsh-prod-title"), 720);
-      $$(".bsh-head-row,.bsh-feat-row").forEach((r, k) => fadeUp(r, 800 + k * 90, 12));
+      $$(".bsh-head-row").forEach((r, k) => fadeUp(r, 800 + k * 90, 12));
       fadeUp($(".bsh-desc"), 1000);
       fadeUp($(".bsh-ship"), 1080);
       $$(".bsh-act").forEach((b, k) => fadeUp(b, 1120 + k * 70, 10));
@@ -369,6 +393,9 @@ export function BuildShowcase() {
     placeRail(true);
     thumbs[0].setAttribute("aria-current", "true");
     document.fonts?.ready.then(onResize);
+    // the bold face can swap in after fonts.ready: when it does, the probe changes size, so measure again
+    const fontRO = new ResizeObserver(() => sizeGiant(BUILDS[cur].name));
+    fontRO.observe(probe);
     onScroll();
 
     addEventListener("wheel", onWheel, { capture: true, passive: false });
@@ -390,6 +417,7 @@ export function BuildShowcase() {
       removeEventListener("keydown", onKey);
       removeEventListener("scroll", onScroll);
       removeEventListener("resize", onResize);
+      fontRO.disconnect();
       removeEventListener("build:open", onBuildOpen);
       document.removeEventListener("click", onDocClick);
       removeEventListener("pointermove", onMove);
@@ -406,11 +434,6 @@ export function BuildShowcase() {
       <path d="M50 5 L93 30 L93 82 L50 107 L7 82 L7 30 Z" />
     </svg>
   );
-  const ICONS = [
-    <path key="a" d="M6.5 19h11a4 4 0 0 0 .9-7.9A5.5 5.5 0 0 0 7.7 9.4 4.2 4.2 0 0 0 6.5 19Z" />,
-    <path key="b" d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />,
-    <path key="c" d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4" />,
-  ];
   const at = (x: number, y: number) => ({ "--x": x, "--y": y }) as CSSProperties;
 
   return (
@@ -430,7 +453,7 @@ export function BuildShowcase() {
             <span className="bsh-gold mask"><span data-f="short" /></span>
           </div>
 
-          {/* top right: the build and what it includes */}
+          {/* top right: the build (what it includes is in the detail view) */}
           <aside className="bsh-prod tr px" data-d="8" style={at(1388, 18)}>
             <p className="bsh-prod-title">What we build</p>
             <div className="bsh-list">
@@ -441,18 +464,12 @@ export function BuildShowcase() {
                   <span className="bsh-sub mask"><span data-f="title" /></span>
                 </span>
               </div>
-              {ICONS.map((ic, j) => (
-                <div key={j} className="bsh-feat-row">
-                  <span className="bsh-hex feat-hex">{hex}<svg className="bsh-feat-ic" viewBox="0 0 24 24" aria-hidden="true">{ic}</svg></span>
-                  <span className="bsh-feat-t mask"><span data-f={`inc${j}`} /></span>
-                </div>
-              ))}
             </div>
           </aside>
 
           {/* the centrepiece: giant name, shadow, floating card (all twelve stacked; one shows) */}
           <div className="bsh-hero">
-            <p className="bsh-giant c px" data-d="14" aria-hidden="true" style={at(700, 372)} />
+            <p className="bsh-giant px" data-d="14" aria-hidden="true" style={{ ...at(HERO_X, 362), "--side": SIDE } as CSSProperties} />
             <div className="bsh-shadow c" aria-hidden="true" style={at(700, 556)} />
             <div className="bsh-shoe c" style={at(695, 362)}>
               <div className="bsh-float">
