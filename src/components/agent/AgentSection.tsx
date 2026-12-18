@@ -19,7 +19,7 @@ export function AgentSection() {
   const name = agentPersona.name;
 
   const busy = a.state === "thinking" || a.demoRunning;
-  const micLabel = a.state === "listening" ? "Listening…" : a.state === "speaking" ? `${name} is talking` : a.canListen ? "Tap to talk" : "Type below";
+  const micLabel = a.calling && a.state === "thinking" ? "Connecting…" : a.calling && a.state === "listening" ? "Listening… tap to end" : a.state === "listening" ? "Listening…" : a.state === "speaking" ? `${name} is talking` : a.canListen ? "Tap to talk" : "Type below";
   const words = ["Talk", "to", `${name}.`];
 
   return (
@@ -48,7 +48,7 @@ export function AgentSection() {
               <Avatar state={a.state} name={name} />
             </div>
             <div className="ag-mic">
-              <MicButton state={a.state} onClick={a.toggleMic} disabled={a.demoRunning} />
+              <MicButton state={a.state} onClick={a.toggleMic} disabled={a.demoRunning} calling={a.calling} />
               <strong className="ag-mic-label" aria-live="polite">{micLabel}</strong>
             </div>
             <div className="ag-dock">

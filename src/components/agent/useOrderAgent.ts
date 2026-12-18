@@ -5,6 +5,7 @@ import { business } from "@/lib/business";
 import { emptyOrder, priceOrder, orderToDraft, type Order } from "@/lib/order";
 import { demoReply, demoScript, emptyDraft } from "@/lib/demo";
 import { createSpeaker, listenOnce, sttSupported, type Listener, type Speaker } from "@/lib/speech";
+import type Vapi from "@vapi-ai/web";
 
 export type AgentState = "idle" | "listening" | "thinking" | "speaking";
 export type Line = { id: number; role: "user" | "agent" | "system"; text: string; interim?: boolean };
@@ -12,6 +13,9 @@ export type Line = { id: number; role: "user" | "agent" | "system"; text: string
 const STATIC = process.env.NEXT_PUBLIC_STATIC_EXPORT === "1";
 const API = "api/agent"; // relative: works at / and under a sub-path
 const noop = () => () => {};
+// with both set, the mic starts a live Vapi call with this assistant instead of the browser's own speech recognition
+const VAPI_KEY = process.env.NEXT_PUBLIC_VAPI_PUBLIC_KEY;
+const VAPI_ASSISTANT = process.env.NEXT_PUBLIC_VAPI_ASSISTANT_ID;
 
 export function useOrderAgent() {
   const [state, setState] = useState<AgentState>("idle");
@@ -32,7 +36,12 @@ export function useOrderAgent() {
   const demoAbort = useRef(false);
   const orderRef = useRef(order);
   useEffect(() => { orderRef.current = order; }, [order]);
-  const canListen = useSyncExternalStore(noop, sttSupported, () => false);
+  const sttOk = useSyncExternalStore(noop, sttSupported, () => false);
+  const canListen = !!(VAPI_KEY && VAPI_ASSISTANT) || sttOk;
+  const vapi = useRef<Vapi | null>(null);
+  const inCall = useRef(false);
+  const [calling, setCalling] = useState(false);
+  const callId = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (STATIC) return;
@@ -47,7 +56,7 @@ export function useOrderAgent() {
     speaker.current = createSpeaker(muted);
   }, [muted]);
 
-  useEffect(() => () => { speaker.current?.cancel(); listener.current?.abort(); demoAbort.current = true; }, []);
+  useEffect(() => () => { speaker.current?.cancel(); listener.current?.abort(); demoAbort.current = true; void vapi.current?.stop(); }, []);
 
   const push = useCallback((role: Line["role"], text: string, interim = false) => {
     const id = idRef.current++;
@@ -99,13 +108,68 @@ export function useOrderAgent() {
     }
   }, [lang, mode, push, say]);
 
+  /** Vapi: tap to start a live call with Maya, tap again to hang up. The transcript is saved when the call ends. */
+  const toggleCall = useCallback(async () => {
+    if (inCall.current) { void vapi.current?.stop(); return; }
+    inCall.current = true;
+    setCalling(true);
+    speaker.current?.cancel();
+    setError(null);
+    setState("thinking"); // connecting
+    try {
+      if (!vapi.current) {
+        const v = new (await import("@vapi-ai/web")).default(VAPI_KEY!);
+        const open: Partial<Record<"user" | "assistant", number>> = {}; // the line each speaker is still saying
+        let said: { role: "user" | "assistant"; text: string }[] = [];
+        v.on("call-start", () => { said = []; setState("listening"); });
+        // events can trail in after hang-up: ignore them then
+        v.on("speech-start", () => { if (inCall.current) setState("speaking"); });
+        v.on("speech-end", () => { if (inCall.current) setState("listening"); });
+        v.on("message", (m) => {
+          if (!String(m?.type).startsWith("transcript") || !inCall.current || (m.role !== "user" && m.role !== "assistant") || !m.transcript) return;
+          const role = m.role as "user" | "assistant", final = m.transcriptType === "final", id = open[role];
+          if (id === undefined) open[role] = push(role === "user" ? "user" : "agent", m.transcript, !final);
+          else patch(id, m.transcript, !final);
+          if (final) { delete open[role]; said.push({ role, text: m.transcript }); }
+        });
+        v.on("call-end", () => {
+          inCall.current = false;
+          setCalling(false);
+          setState("idle");
+          if (callId.current && said.length) {
+            void fetch("api/vapi", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ callId: callId.current, transcript: said }) });
+          }
+        });
+        v.on("error", (e) => {
+          inCall.current = false;
+          setCalling(false);
+          setState("idle");
+          // when Maya hangs up herself, Vapi reports it as an "ejected / Meeting has ended" error: that's a normal end
+          if (/eject|meeting has ended/i.test(JSON.stringify(e ?? ""))) return;
+          const msg = e?.error?.message ?? e?.errorMsg ?? e?.message; // Vapi errors come in a few shapes
+          setError(typeof msg === "string" && msg ? msg : "The call dropped. Please try again.");
+        });
+        vapi.current = v;
+      }
+      const call = await vapi.current.start(VAPI_ASSISTANT!);
+      if (!call) throw new Error("Could not start the call.");
+      callId.current = call.id;
+    } catch (e) {
+      inCall.current = false;
+      setCalling(false);
+      setState("idle");
+      setError(e instanceof Error ? e.message : "Could not start the call. Check microphone access.");
+    }
+  }, [patch, push]);
+
   /** Mic: tap to talk, tap again to stop early. */
   const toggleMic = useCallback(() => {
+    if (VAPI_KEY && VAPI_ASSISTANT) { void toggleCall(); return; }
     if (state === "listening") {
       listener.current?.stop();
       return;
     }
-    if (!canListen) {
+    if (!sttOk) {
       setError("Speech recognition isn't available in this browser. Type your order instead.");
       return;
     }
@@ -137,7 +201,7 @@ export function useOrderAgent() {
     }
     listener.current = l;
     setState("listening");
-  }, [canListen, lang, patch, push, send, state]);
+  }, [sttOk, lang, patch, push, send, state, toggleCall]);
 
   const reset = useCallback(() => {
     demoAbort.current = true;
@@ -210,7 +274,7 @@ export function useOrderAgent() {
 
   return {
     state, lines, order, mode, lang, setLang, muted, setMuted, error, setError,
-    confirmed, confirming, demoRunning, canListen,
+    confirmed, confirming, demoRunning, canListen, calling,
     send, toggleMic, playDemo, reset, confirm,
   };
 }

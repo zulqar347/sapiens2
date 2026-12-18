@@ -3,10 +3,10 @@
 import { motion, useReducedMotion } from "motion/react";
 import type { AgentState } from "./useOrderAgent";
 
-export function MicButton({ state, onClick, disabled }: { state: AgentState; onClick: () => void; disabled?: boolean }) {
+export function MicButton({ state, onClick, disabled, calling }: { state: AgentState; onClick: () => void; disabled?: boolean; calling?: boolean }) {
   const reduce = useReducedMotion();
-  const listening = state === "listening";
-  const label = listening ? "Stop listening" : state === "speaking" ? "Interrupt and talk" : "Talk to the agent";
+  const listening = state === "listening" || !!calling; // in a live call the button hangs up
+  const label = calling ? "End the call" : listening ? "Stop listening" : state === "speaking" ? "Interrupt and talk" : "Talk to the agent";
   return (
     <div className="mic-wrap" data-state={state}>
       {listening && !reduce && (
