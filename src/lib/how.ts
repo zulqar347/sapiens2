@@ -4,10 +4,10 @@ import type { Build, Kind } from "@/lib/builds";
 export type Phase = Pick<Kind, "name" | "colour" | "ink" | "detail">;
 
 export const PHASES: Phase[] = [
-  { name: "Understand", colour: "#0a1f44", ink: "#eaf2fb", detail: "We start from one process your team already runs." },
-  { name: "Build", colour: "#1f4fbf", ink: "#ffffff", detail: "The agent works inside your tools, with limits you set." },
-  { name: "Prove", colour: "#d6e6f8", ink: "#0a1f44", detail: "Nothing goes live until it passes your cases." },
-  { name: "Run", colour: "#ffffff", ink: "#0a1f44", detail: "Every run is logged, and we keep improving it." },
+  { name: "Understand", colour: "#1c2b28", ink: "#f7faf9", detail: "We start from one process your team already runs." },
+  { name: "Build", colour: "#3ab394", ink: "#ffffff", detail: "The agent works inside your tools, with limits you set." },
+  { name: "Prove", colour: "#dce8e4", ink: "#1c2b28", detail: "Nothing goes live until it passes your cases." },
+  { name: "Run", colour: "#ffffff", ink: "#1c2b28", detail: "Every run is logged, and we keep improving it." },
 ];
 
 const S = (kind: number, name: string, title: string, headline: [string, string], text: string, includes: string[], layout: Build["layout"], photo: string): Build =>

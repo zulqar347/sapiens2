@@ -1,5 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import "./globals.css";
+
+// self-hosted and preloaded from the HTML (found with the page, not after the CSS). The family names stay the ones the
+// CSS and the canvas art ask for.
+const archivo = localFont({
+  src: "../fonts/archivo-latin-var.woff2",
+  weight: "100 900",
+  variable: "--font-archivo",
+  adjustFontFallback: false,
+  declarations: [{ prop: "font-family", value: "Archivo" }, { prop: "font-stretch", value: "62% 125%" }],
+});
+const mono = localFont({
+  src: "../fonts/jetbrains-mono-latin-var.woff2",
+  weight: "100 800",
+  variable: "--font-jetbrains",
+  adjustFontFallback: false,
+  declarations: [{ prop: "font-family", value: "JetBrains Mono" }],
+});
 
 export const metadata: Metadata = {
   title: "Sapiens. — Autonomous Agents & Software Systems",
@@ -13,12 +31,12 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#eaf2fb",
+  themeColor: "#f7faf9",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${archivo.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         {/* hide reveal targets before first paint only when JS will reveal them */}
         <script dangerouslySetInnerHTML={{ __html: "document.documentElement.classList.add('has-js')" }} />

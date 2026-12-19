@@ -51,8 +51,8 @@ export function OrderCard({ order, onConfirm, confirming, confirmed }: Props) {
               <motion.li
                 key={l.id}
                 layout={!reduce}
-                initial={reduce ? false : { opacity: 0, y: 8, backgroundColor: "rgba(19,48,110,.16)" }}
-                animate={{ opacity: 1, y: 0, backgroundColor: "rgba(19,48,110,0)" }}
+                initial={reduce ? false : { opacity: 0, y: 8, backgroundColor: "rgba(21,83,75,.16)" }}
+                animate={{ opacity: 1, y: 0, backgroundColor: "rgba(21,83,75,0)" }}
                 exit={reduce ? undefined : { opacity: 0, x: -12 }}
                 transition={{ duration: 0.5 }}
               >

@@ -15,7 +15,7 @@ export type Kind = {
 
 export const KINDS: Kind[] = [
   {
-    slug: "custom-agents", name: "Custom agents", short: "Agent", colour: "#0a1f44", ink: "#eaf2fb",
+    slug: "custom-agents", name: "Custom agents", short: "Agent", colour: "#1c2b28", ink: "#f7faf9",
     detail: "You bring one process; we build the agent, its tools and its limits.",
     blurb: "One process, one agent.",
     about: "An agent built around one process your team already runs: it reads what comes in, uses your tools and hands anything unclear to a person.",
@@ -23,7 +23,7 @@ export const KINDS: Kind[] = [
     photo: "media/photos/kind-agents.webp",
   },
   {
-    slug: "autonomous-ops", name: "Autonomous ops", short: "Ops", colour: "#1f4fbf", ink: "#ffffff",
+    slug: "autonomous-ops", name: "Autonomous ops", short: "Ops", colour: "#3ab394", ink: "#ffffff",
     detail: "Every run leaves a log a person can read.",
     blurb: "Runs on its own, on the record.",
     about: "Agents that run recurring work end to end, tested before launch and logged on every run, with approvals where you want them.",
@@ -31,7 +31,7 @@ export const KINDS: Kind[] = [
     photo: "media/photos/kind-ops.webp",
   },
   {
-    slug: "multi-agent-systems", name: "Multi-agent systems", short: "Systems", colour: "#d6e6f8", ink: "#0a1f44",
+    slug: "multi-agent-systems", name: "Multi-agent systems", short: "Systems", colour: "#dce8e4", ink: "#1c2b28",
     detail: "A reviewer checks each handoff before the work moves on.",
     blurb: "Agents that plan, do and check.",
     about: "Several agents with one job each: one plans, others do the work, a reviewer checks every step, and people step in when it matters.",
@@ -39,7 +39,7 @@ export const KINDS: Kind[] = [
     photo: "media/photos/kind-multi.webp",
   },
   {
-    slug: "systems-integration", name: "Systems integration", short: "Integration", colour: "#ffffff", ink: "#0a1f44",
+    slug: "systems-integration", name: "Systems integration", short: "Integration", colour: "#ffffff", ink: "#1c2b28",
     detail: "Scoped access per tool, and a record of every read and write.",
     blurb: "Inside the tools you use.",
     about: "Agents connected to your CRM, ERP, data warehouse and team chat, with scoped access per tool and a record of every read and write.",

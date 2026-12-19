@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { pageBox, scrollTop } from "@/lib/scroll";
 
 /**
  * Scroll-driven overlaps. Talk to Maya (#agent) plays over the hero's own film: the hero copy fades and the film dims
@@ -16,6 +17,7 @@ import { useEffect, useRef } from "react";
  *   --r-build  corner radius of the covering card, easing to 0 as it docks
  *   --s-how    0→1 as "How we work" (#how) covers the build stage (the stage recedes, #how flies in as a card)
  *   --r-how    its corner radius, easing to 0 as it docks
+ *   --card     on #products / #how themselves: their entrance progress (.card-in reads it)
  * plus the opacity of the dark backdrop seen around a receding layer.
  * Each variable is written only on the elements that read it, and only when it changes: a custom property changed on
  * <html> restyles the whole page, every frame.
@@ -35,14 +37,17 @@ export function StackFx() {
       "--e-hero": q(".stage"),
       "--a-in": q(".stage"),
       "--a-p": q(".agent-bg"),
-      "--s-build": [...q(".handoff-pin"), ...(build ? [build] : [])],
-      "--r-build": build ? [build] : [],
-      "--s-how": [...q(".bsh-pin"), ...(how ? [how] : [])],
+      "--s-build": q(".handoff-pin"),
+      "--r-build": [...(build ? [build] : []), ...q(".bsh-pin")], // not inherited (see globals.css): set where it is read
+      "--s-how": q(".bsh-pin"),
       "--r-how": how ? [how] : [],
     };
     const last: Record<string, string> = {};
     const clamp = (x: number) => Math.min(1, Math.max(0, x));
     let raf = 0;
+    // the entrance progress of a covering section, on that section only (not inherited: see globals.css)
+    const cardLast = new Map<HTMLElement, string>();
+    const card = (el: HTMLElement, v: number) => { const s = v.toFixed(4); if (cardLast.get(el) === s) return; cardLast.set(el, s); el.style.setProperty("--card", s); };
     const set = (k: string, v: number) => {
       const s = v.toFixed(4);
       if (last[k] === s) return;
@@ -53,10 +58,10 @@ export function StackFx() {
     const update = () => {
       raf = 0;
       const vh = innerHeight;
-      // read everything first, then write
-      const ar = agent?.getBoundingClientRect();
-      const br = build?.getBoundingClientRect();
-      const hr = how?.getBoundingClientRect();
+      // layout boxes (cached) and Lenis's scroll value: no layout read here, and no feedback from the transforms written below
+      const st = scrollTop();
+      const box = (e: HTMLElement | null) => { if (!e) return undefined; const b = pageBox(e); return { top: b.top - st, bottom: b.top - st + b.height, height: b.height }; };
+      const ar = box(agent), br = box(build), hr = box(how);
       let bd = 0;
       if (agent && ar) {
         const enter = ar.top > 0 ? clamp((vh - ar.top) / vh) : 1;
@@ -72,6 +77,7 @@ export function StackFx() {
       if (build && br) {
         const s = br.top > 0 ? clamp((vh - br.top) / vh) : 1;
         set("--s-build", s);
+        card(build, s);
         build.classList.toggle("card-in", s < 1);
         if (br.top > 0) bd = Math.max(bd, s);
         set("--r-build", clamp(br.top / (0.3 * vh)));
@@ -79,6 +85,7 @@ export function StackFx() {
       if (how && hr) {
         const s = hr.top > 0 ? clamp((vh - hr.top) / vh) : 1;
         set("--s-how", s);
+        card(how, s);
         how.classList.toggle("card-in", s < 1);
         set("--r-how", clamp(hr.top / (0.3 * vh)));
       }
@@ -93,6 +100,7 @@ export function StackFx() {
       removeEventListener("scroll", on);
       removeEventListener("resize", on);
       for (const [k, els] of Object.entries(targets)) els.forEach((el) => el.style.removeProperty(k));
+      [build, how].forEach((el) => el?.style.removeProperty("--card"));
     };
   }, []);
   return <div ref={bdRef} className="stack-bd" aria-hidden="true" />;

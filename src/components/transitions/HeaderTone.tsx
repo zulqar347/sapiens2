@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { pageBox, scrollTop } from "@/lib/scroll";
 
 /** Switches the fixed header to its dark style while a dark section ([data-dark-zone]) sits under it, and back to
  *  light (with a white fade) when a white section ([data-light-zone]) slides over that dark one. */
@@ -14,11 +15,11 @@ export function HeaderTone() {
       let dark = false;
       let bare = false;
       const light = [...document.querySelectorAll<HTMLElement>("[data-light-zone]")].some((el) => {
-        const r = el.getBoundingClientRect();
+        const b = pageBox(el), t = b.top - scrollTop(), r = { top: t, bottom: t + b.height, height: b.height };
         return r.top <= y && r.bottom >= y && r.height > 0;
       });
       for (const el of document.querySelectorAll<HTMLElement>("[data-dark-zone]")) {
-        const r = el.getBoundingClientRect();
+        const b = pageBox(el), t = b.top - scrollTop(), r = { top: t, bottom: t + b.height, height: b.height };
         if (r.top > y || r.bottom < y || r.height === 0) continue;
         const raw = el.style.getPropertyValue("--m");
         const m = raw === "" ? 1 : Number(raw);

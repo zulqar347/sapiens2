@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { STEPS, PHASES, stepsOfPhase } from "@/lib/how";
-import { webglOK } from "@/components/story/scene";
-import { lockScroll, scrollByY, scrollToY } from "@/lib/scroll";
-import { createSpiral, type SpiralApi } from "./spiral";
+import { sceneReady, webglOK } from "@/components/story/shared";
+import { lockScroll, pageBox, scrollByY, scrollTop, scrollToY } from "@/lib/scroll";
+import type { SpiralApi } from "./spiral";
 import { drawCardArt, loadPhotos } from "./cardArt";
 
 const N = STEPS.length;
@@ -44,31 +44,51 @@ export function HowWeWork() {
 
     /* ───── no WebGL: a static grid of the same card art ───── */
     const drawFallback = () => $$<HTMLCanvasElement>(".bs-fallback canvas").forEach((cv, i) => drawCardArt(cv, STEPS[i]));
-    if (!webglOK()) {
+    const fallback = () => {
       section.classList.add("no-spiral");
       drawFallback();
       document.fonts?.ready.then(drawFallback);
       loadPhotos(photos, drawFallback);
+    };
+    if (!webglOK()) {
+      fallback();
       return;
     }
 
-    let spiral: SpiralApi;
-    try {
-      spiral = createSpiral(canvas, stage);
-    } catch (e) {
-      console.error(e);
-      section.classList.add("no-spiral");
-      return;
-    }
-    let artT = 0;
-    const redraw = () => { clearTimeout(artT); artT = window.setTimeout(() => spiral.redrawArt(), 60); };
-    document.fonts?.ready.then(redraw);
-    Promise.all([document.fonts?.load('800 64px "Archivo"'), document.fonts?.load('500 20px "JetBrains Mono"')]).then(redraw, () => {});
-    loadPhotos(photos, redraw);
+    // the spiral (three.js, the card art, its photos) is built after the story's 3D scene is ready (or 8 s after load),
+    // in idle time: not during the first render, and not mid-scroll as the section comes near. Sooner if it comes into view.
+    let spiral: SpiralApi | null = null, alive = true, built = false, idleId = 0, waitT = 0, artT = 0;
+    const redrawAll = () => { clearTimeout(artT); artT = window.setTimeout(() => spiral?.redrawArt(), 60); };
+    const build = () => {
+      if (built) return;
+      built = true;
+      import("./spiral").then(({ createSpiral }) => {
+        if (!alive) return;
+        try {
+          spiral = createSpiral(canvas, stage);
+        } catch (e) {
+          console.error(e);
+          fallback();
+          return;
+        }
+        // the art was drawn with whatever fonts were in; redraw once they are, if they were not
+        const fonts = ['800 64px "Archivo"', '500 20px "JetBrains Mono"'];
+        if (document.fonts && !fonts.every((f) => document.fonts.check(f))) Promise.all(fonts.map((f) => document.fonts.load(f))).then(redrawAll, () => {});
+        loadPhotos(photos, (src) => spiral?.redrawArt(src)); // only the cards with that photo
+      }, (e) => { console.error(e); if (alive) fallback(); });
+    };
+    const whenIdle = () => { idleId = "requestIdleCallback" in window ? requestIdleCallback(build, { timeout: 4000 }) : setTimeout(build, 1500) as unknown as number; };
+    const afterLoad = () => {
+      waitT = window.setTimeout(whenIdle, 8000);
+      sceneReady.then(() => { clearTimeout(waitT); if (alive) whenIdle(); });
+    };
+    if (document.readyState === "complete") afterLoad();
+    else addEventListener("load", afterLoad, { once: true });
 
-    const maxScroll = () => Math.max(1, track.offsetHeight - pin.offsetHeight);
-    const progress = () => clamp(-track.getBoundingClientRect().top / maxScroll()) * (N - 1);
-    const cardY = (i: number) => track.getBoundingClientRect().top + scrollY + (clamp(i, 0, N - 1) / (N - 1)) * maxScroll();
+    // cached page boxes and Lenis's scroll value: these run every frame, after other scripts' style writes
+    const maxScroll = () => Math.max(1, pageBox(track).height - pageBox(pin).height);
+    const progress = () => clamp((scrollTop() - pageBox(track).top) / maxScroll()) * (N - 1);
+    const cardY = (i: number) => pageBox(track).top + (clamp(i, 0, N - 1) / (N - 1)) * maxScroll();
     const toCard = (i: number, smooth = true) => scrollToY(cardY(i), smooth && !reduceMQ.matches);
 
     /* ───── the card in front: announced to screen readers, shown in the caption and the kind rail ───── */
@@ -142,12 +162,12 @@ export function HowWeWork() {
       lockScroll(true);
       toCard(i, false);
       fillCase(i);
-      spiral.open(i, prev);
+      spiral?.open(i, prev);
       requestAnimationFrame(() => $<HTMLButtonElement>(".bs-case-close").focus({ preventScroll: true }));
     }
     function closeCase() {
       if (openIdx < 0) return;
-      spiral.close(openIdx);
+      spiral?.close(openIdx);
       openIdx = -1;
       section.classList.remove("is-case-open");
       html.classList.remove("case-open");
@@ -250,7 +270,7 @@ export function HowWeWork() {
       const t = (e as TouchEvent).changedTouches[0];
       if (!t || openIdx >= 0 || Math.hypot(t.clientX - tsx, t.clientY - tsy) > 10) return;
       const r = pin.getBoundingClientRect();
-      const i = spiral.pick(((t.clientX - r.left) / r.width) * 2 - 1, -(((t.clientY - r.top) / r.height) * 2 - 1));
+      const i = spiral?.pick(((t.clientX - r.left) / r.width) * 2 - 1, -(((t.clientY - r.top) / r.height) * 2 - 1)) ?? -1;
       if (i >= 0) openCase(i);
     }, { passive: true });
 
@@ -268,14 +288,15 @@ export function HowWeWork() {
     }
     on(window, "scroll", scheduleSnap, { passive: true });
     // 0 while the section is still sliding up over the title screen, 1 once it is pinned (drives the parallax layers)
-    const enter = () => (reduceMQ.matches ? 1 : clamp(1 - section.getBoundingClientRect().top / innerHeight));
+    const enter = () => (reduceMQ.matches ? 1 : clamp(1 - (pageBox(section).top - scrollTop()) / innerHeight));
 
     /* ───── render loop (only while the section is on screen) ───── */
-    const ro = new ResizeObserver(() => spiral.resize());
+    const ro = new ResizeObserver(() => spiral?.resize());
     ro.observe(stage);
     let visible = false, raf = 0;
     const io = new IntersectionObserver(([en]) => {
       visible = en.isIntersecting;
+      if (visible) build();
       if (visible && !raf) raf = requestAnimationFrame(tick);
     });
     io.observe(section);
@@ -284,6 +305,7 @@ export function HowWeWork() {
     function tick(now: number) {
       if (!visible || document.hidden) { raf = 0; return; }
       raf = requestAnimationFrame(tick);
+      if (!spiral) return;
       const ent = enter();
       const out = spiral.frame({
         progress: progress(),
@@ -320,6 +342,10 @@ export function HowWeWork() {
     document.addEventListener("visibilitychange", onVis);
 
     return () => {
+      alive = false;
+      removeEventListener("load", afterLoad);
+      clearTimeout(waitT);
+      if ("cancelIdleCallback" in window) cancelIdleCallback(idleId); else clearTimeout(idleId);
       cancelAnimationFrame(raf);
       clearTimeout(snapT);
       clearTimeout(artT);
@@ -329,7 +355,7 @@ export function HowWeWork() {
       io.disconnect();
       if (openIdx >= 0) lockScroll(false);
       html.classList.remove("case-open");
-      spiral.dispose();
+      spiral?.dispose();
     };
   }, []);
 

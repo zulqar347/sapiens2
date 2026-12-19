@@ -16,25 +16,12 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
+import { clamp, seg, lerp, T, type Pointer } from "./shared";
+
 /* ───────── helpers ───────── */
-export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-export const seg = (p: number, a: number, b: number) => clamp((p - a) / (b - a));
-export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const eio = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 const eout = (t: number) => 1 - Math.pow(1 - t, 3);
 const DEG = Math.PI / 180;
-
-/* Timeline (story progress 0..1) — unchanged from the original */
-export const T = {
-  heroOut: [0.012, 0.075],
-  unlock: [0.03, 0.17],
-  emerge: [0.17, 0.38],
-  work: [0.38, 0.68],
-  retract: [0.68, 0.79],
-  hand: [0.815, 0.965],
-} as const;
-
-export type Pointer = { x: number; y: number; active: boolean };
 
 export type SceneDeps = {
   canvas: HTMLCanvasElement;
@@ -44,6 +31,9 @@ export type SceneDeps = {
 };
 
 export type SceneApi = {
+  /** Resolves once every shader is compiled and the environment map is built (both in the background). Draw only after
+   *  it: a frame drawn earlier waits for the GPU driver to finish compiling, which froze the page for ~4 s. */
+  ready: Promise<void>;
   render: (ps: number, time: number, reduce: boolean) => void;
   resize: () => void;
   /** Screen-space bounding box of the closed tray (CSS px), for aligning the hero media. */
@@ -52,15 +42,6 @@ export type SceneApi = {
   refreshText: () => void;
   dispose: () => void;
 };
-
-export function webglOK() {
-  try {
-    const c = document.createElement("canvas");
-    return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
-  } catch {
-    return false;
-  }
-}
 
 type RobotData = {
   body: THREE.Group;
@@ -76,6 +57,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   const small = () => Math.min(innerWidth, innerHeight) < 700;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, small() ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.transmissionResolutionScale = 0.5; // the glass blurs what's behind it anyway: a quarter of the pixels for its extra scene pass
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
 
@@ -83,12 +65,8 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   const track = <D extends { dispose: () => void }>(d: D) => (disposables.push(d), d);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#eaf2fb");
-  const pmrem = track(new THREE.PMREMGenerator(renderer));
-  const envRT = pmrem.fromScene(new RoomEnvironment(), 0.035);
-  track(envRT);
-  scene.environment = envRT.texture;
-  scene.environmentIntensity = 1.0;
+  scene.background = new THREE.Color("#f7faf9");
+  scene.environmentIntensity = 1.0; // scene.environment is built by warmUp() below
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 200);
   scene.add(camera);
@@ -97,20 +75,20 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   const key = new THREE.DirectionalLight("#f7fbff", 1.6);
   key.position.set(-4, 10, 5);
   scene.add(key);
-  const rim = new THREE.DirectionalLight("#f1f5ff", 0.55);
+  const rim = new THREE.DirectionalLight("#f6fafa", 0.55);
   rim.position.set(6, 4, -6);
   scene.add(rim);
   scene.add(new THREE.HemisphereLight("#ffffff", "#e6e6ee", 0.35));
 
   // cursor glow: an amber light that follows the pointer over the tray in the hero
-  const cursorLight = new THREE.PointLight("#7fa6ff", 0, 3.2, 2);
+  const cursorLight = new THREE.PointLight("#8bf3ea", 0, 3.2, 2);
   scene.add(cursorLight);
   const glowCanvas = document.createElement("canvas");
   glowCanvas.width = glowCanvas.height = 128;
   {
     const g = glowCanvas.getContext("2d")!;
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, "rgba(120,108,255,.55)");
+    gr.addColorStop(0, "rgba(121,206,242,.55)");
     gr.addColorStop(0.4, "rgba(140,128,255,.18)");
     gr.addColorStop(1, "rgba(160,150,255,0)");
     g.fillStyle = gr;
@@ -128,9 +106,9 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   bdCanvas.width = bdCanvas.height = 1024;
   {
     const g = bdCanvas.getContext("2d")!;
-    g.fillStyle = "#eaf2fb";
+    g.fillStyle = "#f7faf9";
     g.fillRect(0, 0, 1024, 1024);
-    g.fillStyle = "rgba(30,55,100,.085)";
+    g.fillStyle = "rgba(36,94,86,.085)";
     for (let y = 16; y < 1024; y += 64) for (let x = 16; x < 1024; x += 64) {
       g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill();
     }
@@ -149,7 +127,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   {
     const g = hazeCanvas.getContext("2d")!;
     const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    gr.addColorStop(0, "rgba(140,130,255,.16)");
+    gr.addColorStop(0, "rgba(141,213,244,.16)");
     gr.addColorStop(0.5, "rgba(190,184,255,.05)");
     gr.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = gr;
@@ -167,7 +145,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     c.width = c.height = 256;
     const g = c.getContext("2d")!;
     g.filter = "blur(22px)";
-    g.fillStyle = "rgba(10,31,68,1)";
+    g.fillStyle = "rgba(28,43,40,1)";
     g.beginPath();
     g.roundRect(58, 58, 140, 140, 22);
     g.fill();
@@ -199,9 +177,9 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     ceramic: track(new THREE.MeshPhysicalMaterial({ color: "#f3f2ef", roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.25, sheenColor: new THREE.Color("#ffffff") })),
     graphite: track(new THREE.MeshPhysicalMaterial({ color: "#2a2a2c", roughness: 0.38, metalness: 0.35, clearcoat: 0.5 })),
     visor: track(new THREE.MeshPhysicalMaterial({ color: "#0b0b0d", roughness: 0.05, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.02 })),
-    glow: track(new THREE.MeshStandardMaterial({ color: "#8fa9d6", emissive: new THREE.Color("#13306e"), emissiveIntensity: 2.4 })),
-    core: track(new THREE.MeshStandardMaterial({ color: "#dfeaf8", emissive: new THREE.Color("#2f5fc4"), emissiveIntensity: 1.5 })),
-    packet: track(new THREE.MeshPhysicalMaterial({ color: "#8fa9d6", emissive: new THREE.Color("#13306e"), emissiveIntensity: 0.9, roughness: 0.15, transmission: 0.35, thickness: 0.2, clearcoat: 1 })),
+    glow: track(new THREE.MeshStandardMaterial({ color: "#95d0c7", emissive: new THREE.Color("#15534b"), emissiveIntensity: 2.4 })),
+    core: track(new THREE.MeshStandardMaterial({ color: "#e6f1ee", emissive: new THREE.Color("#3cb7aa"), emissiveIntensity: 1.5 })),
+    packet: track(new THREE.MeshPhysicalMaterial({ color: "#95d0c7", emissive: new THREE.Color("#15534b"), emissiveIntensity: 0.9, roughness: 0.15, transmission: 0.35, thickness: 0.2, clearcoat: 1 })),
   };
 
   /* ───────── tray ───────── */
@@ -229,7 +207,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     const g = fc.getContext("2d")!;
     g.fillStyle = "#efeef0";
     g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = "rgba(30,55,100,.2)";
+    g.strokeStyle = "rgba(36,94,86,.2)";
     g.lineWidth = 2;
     for (let i = 1; i < 6; i++) {
       const v = (i * 512) / 6;
@@ -254,7 +232,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     const shell = new THREE.Mesh(cornerGeo, rGlass);
     const core = new THREE.Mesh(coreGeo, rCore);
     core.position.y = 0.04;
-    const light = new THREE.PointLight("#7895cc", 0.4, 1.6, 2);
+    const light = new THREE.PointLight("#80c4bc", 0.4, 1.6, 2);
     light.position.y = 0.1;
     g.add(shell, core, light);
     g.userData = { base: new THREE.Vector3(sx * A, HC / 2, sz * A), light };
@@ -290,11 +268,13 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   const node = new THREE.Group();
   const nodeShell = new THREE.Mesh(track(new RoundedBoxGeometry(0.3, 0.28, 0.3, 3, 0.04)), rGlass);
   const nodeCore = new THREE.Mesh(track(new RoundedBoxGeometry(0.14, 0.14, 0.14, 2, 0.02)), rCore);
-  const nodeLight = new THREE.PointLight("#7895cc", 0.6, 1.8, 2);
+  const nodeLight = new THREE.PointLight("#80c4bc", 0.6, 1.8, 2);
   node.add(nodeShell, nodeCore, nodeLight);
   node.position.y = 0.26;
   hub.add(hubPlate, node);
   tray.add(hub);
+  const trayMeshes: THREE.Object3D[] = [];
+  tray.traverse((o) => { if ((o as THREE.Mesh).isMesh) trayMeshes.push(o); });
 
   /* ───────── canvas-texture panels ───────── */
   const PW = 1.56, PH = 1.04;
@@ -310,7 +290,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     return { c, g: c.getContext("2d")!, t };
   }
 
-  const INK = "#14151c", MUTED = "#5b6a89", AMBER = "#13306e", AMBER_INK = "#0a1f44", OK = "#11966a";
+  const INK = "#14151c", MUTED = "#5c736f", AMBER = "#15534b", AMBER_INK = "#1c2b28", OK = "#1f9d75";
   const SANS = '"Archivo", system-ui, sans-serif';
   const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
@@ -325,13 +305,13 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     if (status) {
       g.font = `620 32px ${SANS}`;
       const w = g.measureText(status).width + 76;
-      g.fillStyle = statusColor === OK ? "rgba(17,150,106,.13)" : "rgba(19,48,110,.16)";
+      g.fillStyle = statusColor === OK ? "rgba(31,157,117,.13)" : "rgba(21,83,75,.16)";
       g.beginPath(); g.roundRect(TEX_W - 56 - w, 50, w, 60, 30); g.fill();
       g.fillStyle = statusColor;
       g.beginPath(); g.arc(TEX_W - 56 - w + 30, 80, 8, 0, Math.PI * 2); g.fill();
       g.fillText(status, TEX_W - 56 - w + 50, 91);
     }
-    g.fillStyle = "rgba(10,31,68,.09)";
+    g.fillStyle = "rgba(28,43,40,.09)";
     g.fillRect(56, 136, TEX_W - 112, 2);
   }
 
@@ -356,7 +336,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     let caret: [number, number] | null = null;
     CODE.forEach((line, i) => {
       const y = y0 + i * lh;
-      g.fillStyle = "rgba(10,31,68,.28)";
+      g.fillStyle = "rgba(28,43,40,.28)";
       g.fillText(String(i + 1), 56, y);
       if (left <= 0) return;
       const shown = line.slice(0, left);
@@ -400,7 +380,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
       g.font = `500 32px ${MONO}`;
       g.fillStyle = MUTED; g.fillText(t, 56, y);
       const cx = 220;
-      g.fillStyle = kind === "ok" ? "rgba(17,150,106,.14)" : "rgba(19,48,110,.18)";
+      g.fillStyle = kind === "ok" ? "rgba(31,157,117,.14)" : "rgba(21,83,75,.18)";
       g.beginPath(); g.arc(cx, y - 9, 18, 0, Math.PI * 2); g.fill();
       g.strokeStyle = kind === "ok" ? OK : AMBER; g.lineWidth = 4; g.lineCap = "round"; g.lineJoin = "round";
       g.beginPath();
@@ -426,7 +406,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     const local = s >= 1 ? 1 : (s * EDGES.length) % 1;
     EDGES.forEach(([a, b], i) => {
       const [, , ax, ay] = NODES[a], [, , bx, by] = NODES[b];
-      g.strokeStyle = i < step || s >= 1 ? "rgba(19,48,110,.75)" : i === step ? "rgba(19,48,110,.9)" : "rgba(10,31,68,.14)";
+      g.strokeStyle = i < step || s >= 1 ? "rgba(21,83,75,.75)" : i === step ? "rgba(21,83,75,.9)" : "rgba(28,43,40,.14)";
       g.lineWidth = i === step && s < 1 ? 5 : 3;
       g.setLineDash(i === 3 ? [10, 10] : []);
       g.beginPath();
@@ -442,8 +422,8 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     });
     NODES.forEach(([name, role, x, y], i) => {
       const active = s < 1 && (EDGES[step][0] === i || EDGES[step][1] === i);
-      g.fillStyle = active ? "#e1ecf9" : "#ffffff";
-      g.strokeStyle = active ? AMBER : "rgba(10,31,68,.16)";
+      g.fillStyle = active ? "#e8f2f0" : "#ffffff";
+      g.strokeStyle = active ? AMBER : "rgba(28,43,40,.16)";
       g.lineWidth = 3;
       g.beginPath(); g.roundRect(x - 140, y - 46, 280, 92, 46); g.fill(); g.stroke();
       g.fillStyle = INK; g.font = `660 40px ${SANS}`; g.textAlign = "center";
@@ -466,7 +446,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
       g.font = `500 28px ${MONO}`; g.fillStyle = MUTED;
       g.fillText(k >= 1 ? "read + write, scoped" : k > 0 ? "checking access" : "waiting", 56, y + 46);
       const bx = 600, bw = 360;
-      g.fillStyle = "rgba(10,31,68,.08)";
+      g.fillStyle = "rgba(28,43,40,.08)";
       g.beginPath(); g.roundRect(bx, y - 22, bw, 14, 7); g.fill();
       g.fillStyle = k >= 1 ? OK : AMBER;
       if (k > 0) { g.beginPath(); g.roundRect(bx, y - 22, Math.max(14, bw * k), 14, 7); g.fill(); }
@@ -588,7 +568,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
   carried.position.set(0, -0.02, 0.3);
   robots[1].userData.attach.add(carried);
   // R2 scan beam
-  const beamMat = track(new THREE.MeshBasicMaterial({ color: "#8fa9d6", transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }));
+  const beamMat = track(new THREE.MeshBasicMaterial({ color: "#95d0c7", transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }));
   const beam = new THREE.Mesh(track(new THREE.ConeGeometry(0.34, 1.5, 40, 1, true)), beamMat);
   beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.43, 0.9);
   robots[2].userData.attach.add(beam);
@@ -622,6 +602,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
         r.add(holder);
         r.userData.glb = holder;
         r.userData.body.visible = false;
+        void renderer.compileAsync(holder, camera, scene).catch(() => {}); // the model's shaders, before it is drawn
       },
       undefined,
       (err) => console.warn("robot GLB failed, keeping the built-in robot", url, err)
@@ -785,7 +766,9 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     M.core.emissiveIntensity = 1.7 + 0.9 * unlock;
     (rCore as THREE.MeshStandardMaterial).emissiveIntensity = M.core.emissiveIntensity;
     remnantMats.forEach((m) => { m.opacity = 1 - fadeR; m.transparent = fadeR > 0.001; });
-    tray.visible = fadeR < 0.999;
+    // hide the tray's meshes, not the tray: hidden lights change the light count, and every lit shader recompiles
+    const trayOn = fadeR < 0.999;
+    if (trayMeshes[0].visible !== trayOn) trayMeshes.forEach((o) => (o.visible = trayOn));
     node.getWorldPosition(nodeWorld);
 
     /* cursor glow over the tray (hero only) */
@@ -812,6 +795,7 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
 
     /* slabs: tray pose ↔ deck card pose */
     const cardEls = cards();
+    const land: string[] = [];
     slabs.forEach((m, i) => {
       const d = m.userData;
       tmpV.copy(d.base).addScaledVector(d.normal, 0.34 * unlock).multiplyScalar(trayS);
@@ -864,13 +848,15 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
       mat.thickness = lerp(1.2, 0.18, hi);
       mat.roughness = lerp(0.045, 0.3, hi);
       mat.attenuationDistance = lerp(8, 40, hi);
-      mat.dispersion = lerp(0.18, 0, hi);
+      mat.dispersion = lerp(0.18, 0.001, hi); // never 0: crossing zero swaps the shader (a compile mid-scroll)
       mat.color.set("#ffffff").lerp(tmpColor.set("#f7fbff"), hi);
-      if (card) card.style.setProperty("--land", seg(hi, 0.72, 1).toFixed(3));
+      land[i] = seg(hi, 0.72, 1).toFixed(3);
       m.position.copy(pos);
       m.quaternion.copy(q);
       m.scale.set(sx, sy, sz);
     });
+    // written after all the card reads above, so the reads cost one style recalc per frame, not one per card
+    land.forEach((v, i) => cardEls[i]?.style.setProperty("--land", v));
 
     /* panels: grow out of their slab, then fly to stations */
     panels.forEach((pn, i) => {
@@ -1016,7 +1002,75 @@ export function createScene({ canvas, cards, pointer, robotUrls }: SceneDeps): S
     firstFrame = false;
   }
 
+  // What the first frame would otherwise do synchronously (seconds on an integrated GPU), done first in the background:
+  // the environment map (its filter shaders compiled ahead), every scene shader (KHR_parallel_shader_compile via
+  // compileAsync, for the canvas and for a render target: the glass refraction pass draws every opaque object into one,
+  // and compileAsync alone misses those variants), then the texture uploads and each program's first use, one per task.
+  const rt = track(new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
+  const compile = (obj: THREE.Object3D, cam: THREE.Camera, intoTarget: boolean) => {
+    const prev = renderer.getRenderTarget();
+    if (intoTarget) renderer.setRenderTarget(rt); // three picks shader variants by the current target
+    const done = renderer.compileAsync(obj, cam);
+    renderer.setRenderTarget(prev);
+    return done;
+  };
+  async function warmUp() {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const room = new RoomEnvironment();
+    await compile(room, new THREE.PerspectiveCamera(90, 1, 0.1, 100), true);
+    // the filter materials are created on first use, so a dry run (drawing nothing) collects them to compile ahead.
+    // shortcut: relies on PMREMGenerator internals (three r187); if they change, they just compile synchronously below
+    const gen = pmrem as unknown as { _renderCube?: unknown; _boxMesh?: THREE.Mesh; _cubeCamera?: THREE.Object3D };
+    const cubeFace = gen._cubeCamera?.children[0] as THREE.Camera | undefined;
+    if (typeof gen._renderCube === "function" && gen._boxMesh && cubeFace) {
+      const mats = new Set<THREE.Material>();
+      gen._renderCube = (_target: unknown, _lod: unknown, m: THREE.Material) => void mats.add(m);
+      pmrem.fromScene(room, 0.035).dispose();
+      delete gen._renderCube; // back to the prototype method
+      for (const m of mats) {
+        gen._boxMesh.material = m;
+        await compile(gen._boxMesh, cubeFace, true);
+        if (disposed) return;
+      }
+    }
+    if (disposed) return;
+    scene.environment = track(pmrem.fromScene(room, 0.035)).texture;
+    pmrem.dispose();
+    room.dispose();
+    await compile(scene, camera, false);
+    if (!disposed) await compile(scene, camera, true);
+    // the tray's materials turn transparent while it fades out in the hand-off: a shader variant of their own
+    remnantMats.forEach((m) => (m.transparent = true));
+    if (!disposed) await compile(scene, camera, false);
+    remnantMats.forEach((m) => (m.transparent = false));
+    // upload the textures now, one per task, instead of all in the first frame drawn
+    const nextTask = () => new Promise((r) => setTimeout(r, 16));
+    for (const d of disposables) {
+      if (disposed) return;
+      if (!(d as THREE.Texture).isTexture) continue;
+      renderer.initTexture(d as THREE.Texture);
+      await nextTask();
+    }
+    // a program's first use reads back its uniforms and attributes: synchronous GPU calls that queue behind any other
+    // work in the GPU process (the spiral compiling, video). Do it now, one per task, not in the first frame drawn.
+    for (const prog of renderer.info.programs ?? []) {
+      if (disposed) return;
+      prog.getUniforms();
+      prog.getAttributes();
+      await nextTask();
+    }
+  }
+  const ready = warmUp().catch((err) => {
+    console.warn("3D warm-up failed; shaders will compile on first draw", err);
+    if (!scene.environment && !disposed) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = track(pmrem.fromScene(new RoomEnvironment(), 0.035)).texture;
+      pmrem.dispose();
+    }
+  });
+
   return {
+    ready,
     render,
     resize,
     trayRect: () => lastTrayRect,

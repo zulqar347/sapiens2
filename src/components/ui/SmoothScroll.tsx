@@ -100,11 +100,16 @@ export function SmoothScroll() {
       });
     });
 
+    // mark offscreen sections, so their CSS loops pause (globals.css: [data-off])
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.toggleAttribute("data-off", !e.isIntersecting)), { rootMargin: "50% 0px" });
+    document.querySelectorAll("main > *, footer").forEach((el) => io.observe(el));
+
     html.classList.add("has-js");
     const refresh = () => ScrollTrigger.refresh();
     addEventListener("load", refresh);
     return () => {
       removeEventListener("load", refresh);
+      io.disconnect();
       ctx.revert();
       if (tickerFn) gsap.ticker.remove(tickerFn);
       lenis?.destroy();

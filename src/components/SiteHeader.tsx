@@ -4,26 +4,10 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { Magnetic } from "@/components/ui/Magnetic";
 import { KINDS } from "@/lib/builds";
 
-export function BrandMark({ small }: { small?: boolean }) {
-  if (small) {
-    return (
-      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="#13306e" /><path d="M32 17.5 44.5 24.7v14.6L32 46.5 19.5 39.3V24.7Z" fill="#fff" /></svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <defs>
-        <linearGradient id="lgA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#bcd1ef" /><stop offset=".5" stopColor="#13306e" /><stop offset="1" stopColor="#0a1f44" /></linearGradient>
-        <linearGradient id="lgB" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#e3eefa" /><stop offset="1" stopColor="#0a1f44" /></linearGradient>
-      </defs>
-      <path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="url(#lgA)" />
-      <path d="M32 3 57 17.5 44.5 24.7 32 17.5 19.5 24.7 7 17.5Z" fill="#d3e2f6" opacity=".75" />
-      <path d="M57 17.5v29L44.5 39.3V24.7Z" fill="#13306e" opacity=".55" />
-      <path d="M32 17.5 44.5 24.7v14.6L32 46.5 19.5 39.3V24.7Z" fill="#fff" />
-      <path d="M32 17.5 44.5 24.7v14.6L32 46.5 19.5 39.3V24.7Z" fill="none" stroke="url(#lgB)" strokeWidth="1.5" />
-      <path d="M32 3 57 17.5v29L32 61 7 46.5v-29Z" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth="1" />
-    </svg>
-  );
+/** The Sapiens Square mark (public/media/brand). Decorative: every use sits next to the name or has its own label. */
+export function BrandMark() {
+  // eslint-disable-next-line @next/next/no-img-element -- a small static logo; relative path so the static export works too
+  return <img className="brand-mark" src="media/brand/sapiens-square-mark.png" alt="" width={128} height={128} />;
 }
 
 /** The header hides while you scroll down and comes back as soon as you scroll up (always shown near the top,
@@ -138,7 +122,7 @@ export function SiteFooter() {
 
         <div className="ft-base">
           <a className="brand" href="#top" aria-label="Sapiens Square, back to top">
-            <BrandMark small />
+            <BrandMark />
             <span className="brand-name">© 2026 Sapiens Square</span>
           </a>
           <a className="ft-up" href="#top">Back to top <span aria-hidden="true">↑</span></a>

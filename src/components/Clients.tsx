@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { CLIENTS } from "@/lib/clients";
+import { pageBox, scrollTop } from "@/lib/scroll";
 
 /**
  * Clients: a pinned strip that scrolls sideways as the page scrolls down. The section is as tall as the strip is wide
@@ -19,17 +20,19 @@ export function Clients() {
       return;
     }
     const cards = [...track.querySelectorAll<HTMLElement>(".cl-card")];
-    let raf = 0, dist = 0;
+    let raf = 0, dist = 0, lastP = "", mids: number[] = [];
     const update = () => {
       raf = 0;
-      const p = Math.min(1, Math.max(0, -sec.getBoundingClientRect().top / Math.max(1, dist)));
+      const p = Math.min(1, Math.max(0, (scrollTop() - pageBox(sec).top) / Math.max(1, dist)));
+      if (p.toFixed(4) === lastP) return; // off screen (or still): nothing moves, so no style writes
+      lastP = p.toFixed(4);
       const x = p * dist;
       track.style.transform = `translate3d(${(-x).toFixed(1)}px,0,0)`;
       sec.style.setProperty("--p", p.toFixed(4));
-      // offsets only (no layout reads after the transform write); the card nearest the centre is the sharp one
+      // card centres are measured in size(): no layout reads here, after the writes above; the nearest card is the sharp one
       let best = cards[0], bestD = Infinity;
-      for (const c of cards) {
-        const d = (c.offsetLeft + c.offsetWidth / 2 - x - innerWidth / 2) / innerWidth;
+      for (const [i, c] of cards.entries()) {
+        const d = (mids[i] - x - innerWidth / 2) / innerWidth;
         c.style.setProperty("--d", d.toFixed(3));
         if (Math.abs(d) < bestD) { bestD = Math.abs(d); best = c; }
       }
@@ -37,7 +40,9 @@ export function Clients() {
     };
     const size = () => {
       dist = Math.max(0, track.scrollWidth - innerWidth);
+      mids = cards.map((c) => c.offsetLeft + c.offsetWidth / 2);
       sec.style.height = `${dist + innerHeight}px`;
+      lastP = "";
       // a scroll stop at the intro and at each card centred (SmoothScroll reads them)
       sec.dataset.scrollStops = [0, ...cards.map((c) => Math.round(Math.min(dist, Math.max(0, c.offsetLeft + c.offsetWidth / 2 - innerWidth / 2))))].join(",");
       update();

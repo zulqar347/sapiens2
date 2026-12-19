@@ -2,21 +2,21 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { BUILDS, KINDS, firstOfKind } from "@/lib/builds";
-import { lockScroll, scrollToY } from "@/lib/scroll";
+import { lockScroll, pageBox, scrollTop, scrollToY } from "@/lib/scroll";
 
 const N = BUILDS.length;
 const pad = (i: number) => String(i + 1).padStart(2, "0");
 
-/** stage colours per kind: one neutral dark grey, light text, one accent each (site lime, blue, lavender, white) */
 /** the giant name sits either side of the card: the card's centre x and its half width plus a gap, on the 1440 grid */
 const HERO_X = 695, SIDE = 226 + 26;
 /** one-word names, split where both halves still read */
 const SPLIT: Record<string, string> = { Handoffs: "Hand|offs", Warehouse: "Ware|house", Approvals: "Appro|vals", Escalation: "Escal|ation" };
+/** stage colours per kind: the brand guide's dark mode (#0f1d1b cards, #091110 background, #1d3531 borders), light text, one accent each */
 const THEMES: Record<string, string>[] = [
-  { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#a9afba", Esp: "#14161a", Gold: "#e4ff3a", Tip: "#e4ff3a", Sh: "#000000", Disc: "#eceef1", Hex: "#14161a", dark: "1" },
-  { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#a7b0c2", Esp: "#14161b", Gold: "#e4ff3a", Tip: "#6f97e6", Sh: "#000000", Disc: "#eceef1", Hex: "#14161b", dark: "1" },
-  { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#b0aec2", Esp: "#16161b", Gold: "#e4ff3a", Tip: "#d6e6f8", Sh: "#000000", Disc: "#eceef1", Hex: "#16161b", dark: "1" },
-  { A: "#2c2e31", B: "#36383c", Deep: "#232427", Glow: "#404246", Ink: "#f1f3f6", Sub: "#abafb8", Esp: "#141518", Gold: "#e4ff3a", Tip: "#ffffff", Sh: "#000000", Disc: "#eceef1", Hex: "#141518", dark: "1" },
+  { A: "#0f1d1b", B: "#16302b", Deep: "#091110", Glow: "#1d3531", Ink: "#e8f3f0", Sub: "#9fb5b0", Esp: "#091110", Gold: "#3ab394", Tip: "#3ab394", Sh: "#000000", Disc: "#e8f3f0", Hex: "#091110", dark: "1" },
+  { A: "#0f1d1b", B: "#16302b", Deep: "#091110", Glow: "#1d3531", Ink: "#e8f3f0", Sub: "#9fb5b0", Esp: "#091110", Gold: "#3ab394", Tip: "#2a8fa8", Sh: "#000000", Disc: "#e8f3f0", Hex: "#091110", dark: "1" },
+  { A: "#0f1d1b", B: "#16302b", Deep: "#091110", Glow: "#1d3531", Ink: "#e8f3f0", Sub: "#9fb5b0", Esp: "#091110", Gold: "#3ab394", Tip: "#dce8e4", Sh: "#000000", Disc: "#e8f3f0", Hex: "#091110", dark: "1" },
+  { A: "#0f1d1b", B: "#16302b", Deep: "#091110", Glow: "#1d3531", Ink: "#e8f3f0", Sub: "#9fb5b0", Esp: "#091110", Gold: "#3ab394", Tip: "#ffffff", Sh: "#000000", Disc: "#e8f3f0", Hex: "#091110", dark: "1" },
 ];
 
 /**
@@ -380,7 +380,7 @@ export function BuildShowcase() {
       if (introPlayed || introRaf) return;
       introRaf = requestAnimationFrame(() => {
         introRaf = 0;
-        if (section.getBoundingClientRect().top < innerHeight * 0.25) { introPlayed = true; runIntro(); }
+        if (pageBox(section).top - scrollTop() < innerHeight * 0.25) { introPlayed = true; runIntro(); }
       });
     };
 
@@ -476,7 +476,7 @@ export function BuildShowcase() {
                 {BUILDS.map((b, i) => (
                   <figure key={b.name} className={`bsh-layer${i === 0 ? " is-on" : ""}`} aria-hidden="true">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={b.photo} alt="" decoding="async" />
+                    <img src={b.photo} alt="" loading="lazy" decoding="async" />
                     <figcaption>
                       <span className="bsh-card-kind">{KINDS[b.kind].short}</span>
                       <strong>{b.headline[0]}</strong>

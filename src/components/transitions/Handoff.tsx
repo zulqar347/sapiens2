@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type CSSProperties } from "react";
 import { KINDS } from "@/lib/builds";
+import { pageBox, scrollTop } from "@/lib/scroll";
 
 /**
  * Between the agent section and "What we build": the closed tray is uncovered, its four glass slabs fly
@@ -18,16 +19,19 @@ export function Handoff() {
     const el = ref.current!;
     const morph = el.querySelector<HTMLElement>(".handoff-morph")!;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
+    let raf = 0, last = "";
     const update = () => {
       raf = 0;
       const vh = innerHeight;
-      const top = el.getBoundingClientRect().top;
+      const top = pageBox(el).top - scrollTop();
       // the iris opens once the slabs have landed (see Story readProgress), over the rest of the pin
       const m = Math.min(1, Math.max(0, (-top - 0.5 * vh) / (0.9 * vh)));
       const e = reduce ? (m > 0.5 ? 1 : 0) : m * m * (3 - 2 * m);
-      morph.style.setProperty("--m", e.toFixed(4));
-      el.style.setProperty("--m", e.toFixed(4));
+      const v = e.toFixed(4);
+      if (v === last) return; // unchanged: no style writes, and HeaderTone needn't look again
+      last = v;
+      morph.style.setProperty("--m", v);
+      el.style.setProperty("--m", v);
       dispatchEvent(new Event("headertone")); // HeaderTone reads --m, which only changes here
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };

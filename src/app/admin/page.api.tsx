@@ -31,7 +31,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
     return (
       <main className="adm-login">
         <form action={login} className="adm-login-card">
-          <div className="adm-brand"><BrandMark small /><span>Sapiens Square</span></div>
+          <div className="adm-brand"><BrandMark /><span>Sapiens Square</span></div>
           <h1>Sign in to see your leads</h1>
           <label className="sb-f"><input name="email" type="email" required autoComplete="username" placeholder=" " autoFocus /><span>Admin email</span></label>
           <label className="sb-f"><input name="password" type="password" required autoComplete="current-password" placeholder=" " /><span>Password</span></label>

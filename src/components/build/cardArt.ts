@@ -6,12 +6,12 @@ import { PHASES } from "@/lib/how";
 export const ART_W = 1024;
 export const ART_H = 640;
 
-const NIGHT = "#0a1f44";
-const PAPER = "#eaf2fb";
-const INDIGO = "#13306e";
-const LIME = "#e4ff3a";
-const CORAL = "#2f62d8";
-const LAV = "#d6e6f8";
+const NIGHT = "#1c2b28";
+const PAPER = "#f7faf9";
+const INDIGO = "#15534b";
+const LIME = "#3ab394";
+const CORAL = "#23786b";
+const LAV = "#dce8e4";
 
 function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
@@ -77,15 +77,15 @@ function dots(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 function panelAgent(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, b: Build) {
   const r = rand(b.seed);
   const g = ctx.createLinearGradient(x, y, x + w, y + h);
-  g.addColorStop(0, "#0f2552"); g.addColorStop(1, "#06142e");
+  g.addColorStop(0, "#1b4642"); g.addColorStop(1, "#091110");
   ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
-  dots(ctx, x, y, w, h, "rgba(214,230,248,.12)");
+  dots(ctx, x, y, w, h, "rgba(220,232,228,.12)");
   // the agent: a glowing orb with orbit rings
   const ox = x + w * (0.72 + r() * 0.1), oy = y + h * 0.5, R = Math.min(w, h) * 0.26;
   const og = ctx.createRadialGradient(ox - R * 0.3, oy - R * 0.35, R * 0.05, ox, oy, R * 1.6);
-  og.addColorStop(0, "#ffffff"); og.addColorStop(0.25, LAV); og.addColorStop(0.6, "rgba(19,48,110,.55)"); og.addColorStop(1, "rgba(19,48,110,0)");
+  og.addColorStop(0, "#ffffff"); og.addColorStop(0.25, LAV); og.addColorStop(0.6, "rgba(21,83,75,.55)"); og.addColorStop(1, "rgba(21,83,75,0)");
   ctx.fillStyle = og; ctx.beginPath(); ctx.arc(ox, oy, R * 1.6, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "rgba(214,230,248,.35)"; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(220,232,228,.35)"; ctx.lineWidth = 1.5;
   for (let k = 1; k <= 2; k++) { ctx.beginPath(); ctx.ellipse(ox, oy, R * (1.25 + k * 0.32), R * (0.5 + k * 0.14), -0.35, 0, Math.PI * 2); ctx.stroke(); }
   // incoming items as message bars, one picked out
   const rows = 4 + Math.floor(r() * 2);
@@ -95,19 +95,19 @@ function panelAgent(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
     const by = y + h * 0.18 + i * bh * 1.75;
     const ww = bw * (0.55 + r() * 0.45);
     rr(ctx, bx, by, ww, bh, bh / 2);
-    ctx.fillStyle = i === pick ? LIME : "rgba(214,230,248,.14)";
+    ctx.fillStyle = i === pick ? LIME : "rgba(220,232,228,.14)";
     ctx.fill();
     if (i === pick) {
       ctx.strokeStyle = LIME; ctx.lineWidth = 2; ctx.setLineDash([6, 6]);
       ctx.beginPath(); ctx.moveTo(bx + ww + 10, by + bh / 2); ctx.quadraticCurveTo(ox - R * 1.4, by + bh / 2, ox - R * 0.9, oy); ctx.stroke();
       ctx.setLineDash([]);
     } else {
-      ctx.fillStyle = "rgba(214,230,248,.35)";
+      ctx.fillStyle = "rgba(220,232,228,.35)";
       ctx.beginPath(); ctx.arc(bx + bh / 2, by + bh / 2, bh * 0.22, 0, Math.PI * 2); ctx.fill();
     }
   }
   mono(ctx, Math.max(14, h * 0.05));
-  ctx.fillStyle = "rgba(214,230,248,.6)";
+  ctx.fillStyle = "rgba(220,232,228,.6)";
   ctx.fillText(`agent://${b.name.toLowerCase().replace(/[^a-z]+/g, "-")}`, bx, y + h - h * 0.08);
 }
 
@@ -116,7 +116,7 @@ function panelOps(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
   ctx.fillStyle = NIGHT; ctx.fillRect(x, y, w, h);
   // window chrome
   ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(x, y, w, h * 0.1);
-  [CORAL, "#e4ff3a", LIME].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 24 + i * 22, y + h * 0.05, 6, 0, Math.PI * 2); ctx.fill(); });
+  [CORAL, "#3ab394", LIME].forEach((c, i) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + 24 + i * 22, y + h * 0.05, 6, 0, Math.PI * 2); ctx.fill(); });
   const fs = Math.max(13, Math.min(22, h * 0.052));
   mono(ctx, fs);
   const verbs = ["passed", "passed", "logged", "approved", "passed", "waiting"];
@@ -125,23 +125,23 @@ function panelOps(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
   for (let i = 0; i < lines; i++) {
     const ly = y + h * 0.2 + i * fs * 1.75;
     const v = verbs[Math.floor(r() * verbs.length)];
-    ctx.fillStyle = "rgba(234,242,251,.38)";
+    ctx.fillStyle = "rgba(247,250,249,.38)";
     ctx.fillText(`run ${String(id++).padStart(4, "0")}`, x + 26, ly);
     ctx.fillStyle = v === "waiting" ? CORAL : LIME;
     ctx.fillText(v === "waiting" ? "● waiting" : `✓ ${v}`, x + 26 + fs * 6.2, ly);
-    ctx.fillStyle = "rgba(234,242,251,.12)";
+    ctx.fillStyle = "rgba(247,250,249,.12)";
     rr(ctx, x + 26 + fs * 13, ly - fs * 0.7, (w - fs * 13 - 52) * (0.3 + r() * 0.7), fs * 0.6, fs * 0.3); ctx.fill();
   }
   // score bar
   const pct = 0.82 + r() * 0.16;
-  rr(ctx, x + 26, y + h - h * 0.1, w - 52, h * 0.035, h * 0.017); ctx.fillStyle = "rgba(234,242,251,.1)"; ctx.fill();
+  rr(ctx, x + 26, y + h - h * 0.1, w - 52, h * 0.035, h * 0.017); ctx.fillStyle = "rgba(247,250,249,.1)"; ctx.fill();
   rr(ctx, x + 26, y + h - h * 0.1, (w - 52) * pct, h * 0.035, h * 0.017); ctx.fillStyle = LIME; ctx.fill();
 }
 
 function panelMulti(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, b: Build) {
   const r = rand(b.seed);
-  ctx.fillStyle = "#eef4fc"; ctx.fillRect(x, y, w, h);
-  dots(ctx, x, y, w, h, "rgba(10,31,68,.08)", 30);
+  ctx.fillStyle = "#f2f8f6"; ctx.fillRect(x, y, w, h);
+  dots(ctx, x, y, w, h, "rgba(28,43,40,.08)", 30);
   const labels = ["Plan", "Do", "Check", "Ask"];
   const n = 3 + Math.floor(r() * 2);
   const pts = Array.from({ length: n }, (_, i) => ({
@@ -181,19 +181,19 @@ function panelSystems(ctx: CanvasRenderingContext2D, x: number, y: number, w: nu
     const a = (i / n) * Math.PI * 2 - Math.PI / 2 + r() * 0.2;
     return { t, x: cx + Math.cos(a) * w * 0.33, y: cy + Math.sin(a) * h * 0.32 };
   });
-  ctx.strokeStyle = "rgba(10,31,68,.35)"; ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(28,43,40,.35)"; ctx.lineWidth = 2;
   pos.forEach((p) => { ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(p.x, p.y); ctx.stroke(); });
   pos.forEach((p, i) => {
     rr(ctx, p.x - T / 2, p.y - T / 2, T, T, T * 0.24);
     ctx.fillStyle = i === 0 ? INDIGO : "#ffffff"; ctx.fill();
-    ctx.strokeStyle = "rgba(10,31,68,.25)"; ctx.stroke();
+    ctx.strokeStyle = "rgba(28,43,40,.25)"; ctx.stroke();
     mono(ctx, T * 0.26, 600);
-    ctx.fillStyle = i === 0 ? PAPER : "#0a1f44"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillStyle = i === 0 ? PAPER : "#1c2b28"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(p.t, p.x, p.y);
   });
   // the hub with a lock: scoped access
   const H = T * 1.1;
-  ctx.fillStyle = "#0a1f44"; ctx.beginPath(); ctx.arc(cx, cy, H * 0.62, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#1c2b28"; ctx.beginPath(); ctx.arc(cx, cy, H * 0.62, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = LAV; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(cx, cy - H * 0.08, H * 0.16, Math.PI, 0); ctx.stroke();
   ctx.fillStyle = LAV; rr(ctx, cx - H * 0.24, cy - H * 0.08, H * 0.48, H * 0.34, 5); ctx.fill();
@@ -204,14 +204,14 @@ const PANELS = [panelAgent, panelOps, panelMulti, panelSystems];
 
 /* ───────── photos ───────── */
 const photos = new Map<string, HTMLImageElement>();
-/** Starts loading every photo once; resolves as each one is ready (call redraw from onEach). */
-export function loadPhotos(srcs: string[], onEach: () => void) {
+/** Starts loading every photo once; calls onEach(src) as each one is ready to draw (call redraw from it). */
+export function loadPhotos(srcs: string[], onEach: (src: string) => void) {
   srcs.forEach((src) => {
     if (photos.has(src)) return;
     const im = new Image();
-    im.decoding = "async";
-    im.onload = () => { photos.set(src, im); onEach(); };
     im.src = src;
+    // decode() decodes off the main thread; drawn undecoded, the canvas would decode it on the main thread
+    im.decode().then(() => { photos.set(src, im); onEach(src); }, () => {});
   });
 }
 function photoPanel(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x: number, y: number, w: number, h: number) {
@@ -219,10 +219,10 @@ function photoPanel(ctx: CanvasRenderingContext2D, im: HTMLImageElement, x: numb
   const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
   ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
   // a light navy grade so twelve different photographers read as one set
-  ctx.fillStyle = "rgba(10,31,68,.16)";
+  ctx.fillStyle = "rgba(28,43,40,.16)";
   ctx.fillRect(x, y, w, h);
   const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, "rgba(234,242,251,.06)"); g.addColorStop(1, "rgba(6,20,46,.22)");
+  g.addColorStop(0, "rgba(247,250,249,.06)"); g.addColorStop(1, "rgba(9,17,16,.22)");
   ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
 }
 
@@ -283,7 +283,7 @@ export function drawCardArt(canvas: HTMLCanvasElement, b: Build) {
     ctx.save(); rr(ctx, pad, pad, W - pad * 2, H - pad * 2, 22); ctx.clip();
     panel(ctx, pad, pad, W - pad * 2, H - pad * 2, b);
     const g = ctx.createLinearGradient(0, H * 0.4, 0, H);
-    g.addColorStop(0, "rgba(10,31,68,0)"); g.addColorStop(1, "rgba(10,31,68,.78)");
+    g.addColorStop(0, "rgba(28,43,40,0)"); g.addColorStop(1, "rgba(28,43,40,.78)");
     ctx.fillStyle = g; ctx.fillRect(pad, pad, W - pad * 2, H - pad * 2);
     ctx.restore();
     const size = fit(ctx, b.headline, 800, 76, W - pad * 2 - 96, "condensed", -0.03);

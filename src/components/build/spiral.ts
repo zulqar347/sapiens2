@@ -26,7 +26,8 @@ export type SpiralInput = {
 export type SpiralApi = {
   frame: (inp: SpiralInput, now: number) => { front: number; hovered: number; disp: number };
   resize: () => void;
-  redrawArt: () => void;
+  /** Redraws the card art: every card, or only the cards showing photo `src`. */
+  redrawArt: (src?: string) => void;
   pick: (nx: number, ny: number) => number;
   open: (idx: number, prev: number) => void;
   close: (idx: number) => void;
@@ -169,7 +170,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
-  const STAGE = new THREE.Color("#eaf2fb"); // the ice background behind the canvas (cards fog towards it)
+  const STAGE = new THREE.Color("#f7faf9"); // the ice background behind the canvas (cards fog towards it)
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
@@ -186,7 +187,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
   bg.renderOrder = -100;
   scene.add(bg);
 
-  const INK = new THREE.Color("#0a1f44"), NAVY = new THREE.Color("#13306e"), NEON = new THREE.Color("#e4ff3a");
+  const INK = new THREE.Color("#1c2b28"), NAVY = new THREE.Color("#15534b"), NEON = new THREE.Color("#3ab394");
   // world size → pixels at unit depth, so gl_PointSize = size * uPx / depth matches the perspective
   const pxScale = () => (renderer.getPixelRatio() * vh) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
 
@@ -252,7 +253,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
   dustGeo.setAttribute("position", new THREE.Float32BufferAttribute(dustPts, 3));
   dustGeo.setAttribute("aSize", new THREE.Float32BufferAttribute(dustSize, 1));
   const dustMat = new THREE.ShaderMaterial({
-    uniforms: { uPx: { value: 1 }, uShift: { value: 0 }, uSway: { value: 0 }, uColor: { value: new THREE.Color("#2b4a8a") }, uAlpha: { value: 0 } },
+    uniforms: { uPx: { value: 1 }, uShift: { value: 0 }, uSway: { value: 0 }, uColor: { value: new THREE.Color("#348179") }, uAlpha: { value: 0 } },
     vertexShader: dustVert, fragmentShader: dustFrag, transparent: true, depthWrite: false,
   });
   const dust = new THREE.Points(dustGeo, dustMat);
@@ -266,8 +267,7 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
   const cards = STEPS.map((b, idx) => {
     const art = document.createElement("canvas");
     art.width = ART_W;
-    art.height = ART_H;
-    drawCardArt(art, b);
+    art.height = ART_H; // drawn below, one card per task
     const tex = new THREE.CanvasTexture(art);
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = maxAniso;
@@ -502,11 +502,19 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
     Object.assign(c, { fStart: performance.now(), fDur: 850, fFrom: c.op, fTo: 0 });
   }
 
-  function redrawArt() {
-    cards.forEach((c) => { drawCardArt(c.art, c.b); c.tex.needsUpdate = true; });
+  // uploaded right away (this runs in idle time, as photos arrive), not in the first frame drawn
+  function redrawCard(c: (typeof cards)[number]) {
+    drawCardArt(c.art, c.b);
+    c.tex.needsUpdate = true;
+    renderer.initTexture(c.tex);
+  }
+  function redrawArt(src?: string) {
+    cards.forEach((c) => { if (!src || c.b.photo === src) redrawCard(c); });
   }
 
+  let gone = false;
   function dispose() {
+    gone = true;
     cards.forEach((c) => { c.geo.dispose(); c.mat.dispose(); c.tex.dispose(); c.shMat.dispose(); });
     shadowGeo.dispose();
     [sphereDots, sats, ...rings.map((r) => r.ptsObj)].forEach((p) => { p.geometry.dispose(); (p.material as THREE.Material).dispose(); });
@@ -516,5 +524,12 @@ export function createSpiral(canvas: HTMLCanvasElement, stage: HTMLElement): Spi
     renderer.dispose();
   }
 
+  // compile the shaders now (idle, at setup), not on the first frame drawn mid-scroll; draw and upload the card art
+  // one card per task (all eight at once was a 100 ms task)
+  // (then each program's first use, which reads back its uniforms with synchronous GPU calls, also not in a frame drawn)
+  void renderer.compileAsync(scene, camera).then(() => {
+    (renderer.info.programs ?? []).forEach((prog, i) => setTimeout(() => { if (!gone) { prog.getUniforms(); prog.getAttributes(); } }, 16 * i));
+  }, () => {});
+  cards.forEach((c, i) => setTimeout(() => { if (!gone) redrawCard(c); }, 16 * i));
   return { frame, resize, redrawArt, pick, open, close, dispose };
 }

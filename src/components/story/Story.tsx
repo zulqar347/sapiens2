@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { createScene, seg, clamp, lerp, T, webglOK, type Pointer, type SceneApi } from "./scene";
+import { seg, clamp, lerp, T, webglOK, setSceneReady, type Pointer } from "./shared";
+import type { SceneApi } from "./scene";
 import { fallbackSvg } from "./fallbackSvg";
 import { media, framePath } from "@/lib/media";
 import { Magnetic } from "@/components/ui/Magnetic";
+import { pageBox, scrollTop } from "@/lib/scroll";
 
 /** Fraction of the story progress the hero section itself covers; the rest (hand-off) happens at the products section. */
 const STORY_END = 0.8;
@@ -37,12 +39,12 @@ function readProgress() {
   const handoff = document.getElementById("handoff");
   if (!story) return 0;
   const vh = innerHeight;
-  const sr = story.getBoundingClientRect();
+  const srTop = pageBox(story).top - scrollTop();
   // the last screen of the section is the agent card sliding over the pinned hero (StackFx), so it holds at 0.8
-  const span = Math.max(1, story.offsetHeight - 2 * vh);
-  let p = STORY_END * clamp(-sr.top / span);
+  const span = Math.max(1, pageBox(story).height - 2 * vh);
+  let p = STORY_END * clamp(-srTop / span);
   if (handoff) {
-    const top = handoff.getBoundingClientRect().top;
+    const top = pageBox(handoff).top - scrollTop();
     const lead = 1.08 * vh; // the hand-off starts as the section is just over a screen away
     const len = 1.98 * vh; // and ends half a screen into its pin
     if (top < lead) p = Math.max(p, STORY_END + (1 - STORY_END) * clamp((lead - top) / len));
@@ -70,10 +72,8 @@ export function Story() {
     const pointer: Pointer = { x: 0, y: 0, active: false };
     const getCards = () => $$(".deck-card");
 
-    requestAnimationFrame(() => html.classList.add("is-loaded"));
-
     function updateOverlay(p: number) {
-      const storyBottom = story.getBoundingClientRect().bottom; // read before the writes below
+      const sb = pageBox(story), storyBottom = sb.top + sb.height - scrollTop(); // cached: no layout read per frame
       const h = seg(p, ...T.heroOut);
       heroEls.forEach((el) => setVis(el, 1 - h, -h * 36));
       captions.forEach((el, i) => {
@@ -136,10 +136,27 @@ export function Story() {
       dirty = true;
     };
     sizeCanvas();
+    // frames around the one on screen, decoded ahead by createImageBitmap (off the main thread). Drawing an undecoded
+    // <img> decodes it on the main thread mid-scroll, which made the film stutter. Only a window is kept: all 121
+    // decoded would be ~450 MB.
+    const bitmaps = new Map<number, ImageBitmap | "pending">();
+    const warm = (i: number) => {
+      for (const [k, b] of bitmaps) if (Math.abs(k - i) > 14) { if (b !== "pending") b.close(); bitmaps.delete(k); }
+      for (let k = i - 4; k <= i + 10; k++) if (loaded[k] && !bitmaps.has(k)) {
+        bitmaps.set(k, "pending");
+        // from the file's bytes (already in the HTTP cache): from an <img>, Chrome decodes on the main thread
+        fetch(frames[k].src).then((r) => r.blob()).then((b) => createImageBitmap(b)).then(
+          (b) => { if (bitmaps.get(k) === "pending") { bitmaps.set(k, b); dirty = true; } else b.close(); },
+          () => bitmaps.delete(k)
+        );
+      }
+    };
+    const pic = (i: number) => { const b = bitmaps.get(i); return b && b !== "pending" ? b : frames[i]; };
     // draw like object-fit: cover
-    const cover = (im: HTMLImageElement) => {
-      const s = Math.max(cv!.width / im.naturalWidth, cv!.height / im.naturalHeight);
-      const w = im.naturalWidth * s, h = im.naturalHeight * s;
+    const cover = (im: HTMLImageElement | ImageBitmap) => {
+      const iw = im instanceof ImageBitmap ? im.width : im.naturalWidth, ih = im instanceof ImageBitmap ? im.height : im.naturalHeight;
+      const s = Math.max(cv!.width / iw, cv!.height / ih);
+      const w = iw * s, h = ih * s;
       ctx!.drawImage(im, (cv!.width - w) / 2, (cv!.height - h) / 2, w, h);
     };
     function drawFrame(f: number) {
@@ -152,13 +169,14 @@ export function Story() {
       let base = i;
       for (let d = 1; !loaded[base] && d < film!.frames.count; d++) base = loaded[i - d] ? i - d : loaded[i + d] ? i + d : base;
       if (!loaded[base]) return;
+      warm(i);
       ctx.globalAlpha = 1;
-      cover(frames[base]);
+      cover(pic(base));
       // blend into the next frame so the journey's frames scrub as smoothly as many more (not the walk-in: a moving robot would ghost)
       const frac = f - i;
       if (base === i && frac > 0.02 && loaded[i + 1] && i + 1 < film!.journey) {
         ctx.globalAlpha = frac;
-        cover(frames[i + 1]);
+        cover(pic(i + 1));
         ctx.globalAlpha = 1;
       }
     }
@@ -202,6 +220,7 @@ export function Story() {
     let scene: SceneApi | null = null;
     const canvas = canvasRef.current!;
 
+    let parked = false;
     function tick(now: number) {
       raf = requestAnimationFrame(tick);
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -211,15 +230,22 @@ export function Story() {
       const p = readProgress();
       ps = reduce ? p : lerp(ps, p, 1 - Math.exp(-dt * 7));
       if (Math.abs(ps - p) < 0.0002) ps = p;
-      const agent = document.getElementById("agent")?.getBoundingClientRect();
-      const handoffTop = document.getElementById("handoff")?.getBoundingClientRect().top ?? 0;
+      // cached page boxes and Lenis's scroll value: this runs every frame, and these must not force a layout
+      const st = scrollTop(), agentEl = document.getElementById("agent"), handoffEl = document.getElementById("handoff");
+      const ab = agentEl ? pageBox(agentEl) : null;
+      const agent = ab ? { top: ab.top - st, bottom: ab.top - st + ab.height } : undefined;
+      const handoffTop = handoffEl ? pageBox(handoffEl).top - st : 0;
+      // well past the hand-off and settled: the last pass already hid everything here, so skip until scrolled back
+      const far = handoffTop < -3 * innerHeight && ps === p;
+      if (far && parked) return;
+      parked = far;
       updateOverlay(ps);
       // the film is the background of both the hero and the agent section (which plays over it)
       const filmOn = !!film && (agent ? agent.bottom > 0 : ps < STORY_END);
       updateFilm(ps, filmOn, agent ? innerHeight - agent.bottom : 0, agent ? clamp(1 - agent.top / innerHeight) : 0);
       // with the film, the 3D scene (only needed for the hand-off deck) starts once the agent section fills the screen
       if (!sceneTried && glOK && (!filmOn || (!!agent && agent.top <= 0))) initScene(); // fallback if idle never came
-      if (!scene) return;
+      if (!scene || !glReady) return;
       // skip drawing while the film or the agent section fills the screen, and once the dark iris has closed over the deck
       const covered = !!agent && agent.bottom >= innerHeight && (filmOn || agent.top <= 0);
       const active = !covered && -handoffTop < 1.45 * innerHeight;
@@ -231,14 +257,25 @@ export function Story() {
     const onResize = () => { scene?.resize(); sizeCanvas(); };
     addEventListener("resize", onResize);
     const glOK = webglOK();
-    if (!glOK) html.classList.add("no-webgl");
-    let sceneTried = false;
+    if (!glOK) { html.classList.add("no-webgl"); setSceneReady(); }
+    let sceneTried = false, glReady = false;
     function initScene() {
       sceneTried = true;
+      // three.js (~170 KB compressed) is fetched only now, after the page has loaded
+      import("./scene").then(({ createScene }) => { if (alive) buildScene(createScene); }, (err) => { console.error(err); setSceneReady(); });
+    }
+    function buildScene(createScene: typeof import("./scene").createScene) {
       try {
         scene = createScene({ canvas, cards: getCards, pointer, robotUrls: media.robots });
-        scene.render(ps, 0, reduceMQ.matches);
-        html.classList.add("gl-ready");
+        // nothing is drawn until its shaders are compiled (in the background); until then the canvas stays hidden and
+        // the deck cards show without the glass slabs
+        canvas.style.visibility = "hidden";
+        scene.ready.then(() => {
+          setSceneReady();
+          if (!alive) return;
+          glReady = true;
+          html.classList.add("gl-ready");
+        });
         document.fonts?.ready.then(() => scene?.refreshText());
         Promise.all([
           document.fonts?.load('600 40px "Archivo"'),
@@ -248,11 +285,12 @@ export function Story() {
         console.error(err);
         scene = null;
         html.classList.add("no-webgl");
+        setSceneReady();
       }
     }
     if (glOK && !film) initScene(); // without the film the 3D tray is the hero, so it starts right away
-    // with the film it is only needed for the hand-off deck: build it (and compile its shaders, a long task) while the
-    // page is idle after loading, not at the moment the visitor scrolls to it
+    // with the film it is only needed for the hand-off deck: build it once the page is idle after loading, not at the
+    // moment the visitor scrolls to it
     let alive = true, idleId = 0;
     const idleInit = () => { if (alive && !sceneTried) initScene(); };
     const scheduleInit = () => { idleId = "requestIdleCallback" in window ? requestIdleCallback(idleInit, { timeout: 4000 }) : setTimeout(idleInit, 1500) as unknown as number; };
@@ -272,6 +310,8 @@ export function Story() {
       removeEventListener("resize", onResize);
       removeEventListener("load", loadFrames);
       frames.forEach((im) => { im.onload = im.onerror = null; });
+      bitmaps.forEach((b) => { if (b !== "pending") b.close(); });
+      bitmaps.clear(); // a pending decode that lands later closes itself (its slot is gone)
       loop?.pause();
       idle?.pause();
       scene?.dispose();

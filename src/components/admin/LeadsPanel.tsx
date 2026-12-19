@@ -31,7 +31,7 @@ export function LeadsPanel({ rows, error, logout }: { rows: LeadRow[]; error: st
   return (
     <main className="adm">
       <header className="adm-top">
-        <div className="adm-brand"><BrandMark small /><span>Sapiens Square</span><b>Leads</b></div>
+        <div className="adm-brand"><BrandMark /><span>Sapiens Square</span><b>Leads</b></div>
         <div className="adm-top-act">
           <button type="button" className="adm-btn" onClick={() => router.refresh()}>↻ Refresh</button>
           <form action={logout}><button className="adm-btn" type="submit">Sign out</button></form>
